@@ -68,7 +68,7 @@ Each map's `[maps.<id>.server]` names the instance folder and the server program
 
 Each [release](https://github.com/EliteScripts/DZBridgeSystem/releases) ships `dzbs-pi-aarch64.img.xz`: Alpine Linux (diskless, the system runs in RAM), with the relay, the dashboard and the `dzbs` command already installed. It contains **no password and no key**: everything is set on the first boot.
 
-1. Write it to a USB key or SD card (≥ 2 GB): `xz -dc dzbs-pi-aarch64.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress`, or Raspberry Pi Imager / balenaEtcher.
+1. Write it to a USB key or SD card (≥ 4 GB): `xz -dc dzbs-pi-aarch64.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress`, or Raspberry Pi Imager / balenaEtcher. The data partition (`DZDATA`, journal and `Mods/`) is 3 GB; on a bigger key, grow it to the end with any partition tool (e.g. GParted) before the first boot.
 2. On the `DZBOOT` partition (readable on any PC), before the first boot:
    - `authorized_keys`: paste your SSH public key. It is the only way in: root has no password.
    - `config.toml`: copy `config.toml.example` (already adapted to the Pi) and describe your cluster. It can also be added later.
