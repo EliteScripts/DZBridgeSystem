@@ -62,24 +62,123 @@ No port is opened for players: the relay talks to the node over a single SSH ses
 
 Each map's `[maps.<id>.server]` names the instance folder and the server program (`DayZServer`, `DayZServer_x64` or their `.exe`); the config is refused otherwise, and the node reports a wrong path clearly. One machine may run several instances: each needs its own folder and port, and every map keeps its own `geo` position on the world map.
 
-## Installation (summary)
+## Installation
 
-1. Copy `config.example.toml` to `config.local.toml`, then describe your maps, gates and arrival points. Every option is documented there.
+### Prerequisites
 
-   With `[cluster] root = "/srv/dayz"`, each map is a standard DayZ install in `/srv/dayz/<id>/`; paths, address and command line are derived, so a map takes a few lines:
+| Where | What |
+|---|---|
+| Build machine | Rust ≥ 1.80 (`rustup`), Python ≥ 3.11 (mod packing). For the Pi binary: [`cross`](https://github.com/cross-rs/cross) and Docker. |
+| Raspberry Pi (relay) | 64-bit Linux (aarch64), `ssh` and `rsync` clients; `curl` only for rented FTP hosting. |
+| Game machine(s) | Linux, one standard DayZ server install per map, an SSH server, `rsync`. |
+| Players | The `@DZBridgeSystem` client mod (Steam Workshop or your own distribution). |
 
-   ```toml
-   [maps.chernarus]
-   hub = true
-   mission = "dayzOffline.chernarusplus"
-   port = 2302
-   ```
+### 1. Build
 
-   Only `profiles/` is added to the install (DayZ requires it). Mods are copied once per machine (`dzbs-relay mods sync`, local rsync or SSH/WireGuard) and shared by the servers.
-2. Generate the server configuration: `dzbs-node generate --config config.local.toml`. This is a dry run; add `--write` to apply.
-3. Pack the mod with your clusters' addresses: `python3 -I mod/pack_mod.py config.local.toml mod/@DZBridgeSystem/DZBridgeSystem DZBridgeSystem.pbo`.
-4. On the Pi, start `dzbs-relay --config config.local.toml run`.
-5. Journal backup (the only way to restore characters caught mid-transfer): set `backup_dir` (and `backup_rsync_dest` for an off-Pi copy); `run` backs up by itself, `dzbs-relay backup` on demand, `list` reports its age.
+```sh
+git clone https://github.com/EliteScripts/DZBridgeSystem.git && cd DZBridgeSystem
+cargo test --workspace                                   # everything must be green
+cargo build --release -p dzbs-node                       # → target/release/dzbs-node (game machine)
+cross build --release --target aarch64-unknown-linux-musl -p dzbs-relay
+                                                         # → target/aarch64-unknown-linux-musl/release/dzbs-relay (Pi, static)
+```
+
+### 2. Write the configuration
+
+Copy `config.example.toml` to `config.local.toml`, then describe your maps, gates and arrival points. Every option is documented in that file, which is the single source of truth.
+
+With `[cluster] root = "/srv/dayz"`, each map is a standard DayZ install in `/srv/dayz/<id>/`; paths, address and command line are derived, so a map takes a few lines:
+
+```toml
+[maps.chernarus]
+hub = true
+mission = "dayzOffline.chernarusplus"
+port = 2302
+```
+
+Only `profiles/` is added to the install (DayZ requires it). The **same file** is used by the relay and by every node: always deploy them together.
+
+### 3. Game machine: the node
+
+```sh
+sudo useradd -m -s /bin/sh dzbs                          # owns the DayZ instances (or use their current owner)
+sudo install -m 755 target/release/dzbs-node /usr/local/bin/
+sudo install -D -m 640 -g dzbs config.local.toml /etc/dzbs/config.toml
+```
+
+The relay reaches the node through SSH with a **dedicated key whose command is forced**. In `~dzbs/.ssh/authorized_keys`:
+
+```
+command="/usr/local/bin/dzbs-node serve --config /etc/dzbs/config.toml",restrict ssh-ed25519 AAAA… dzbs-node
+```
+
+On the Pi, point `node_command` at that key: `["ssh", "-T", "-i", "/etc/dzbs/node_key", "dzbs@GAME_HOST"]`. With several machines, add `--host <id>` (one `[hosts.<id>]` per machine in the config). Mods use a second dedicated key, restricted with `rrsync` (see `[mods]` in `config.example.toml`).
+
+### 4. Raspberry Pi: the relay
+
+```sh
+sudo useradd -r -m -d /var/lib/dzbs dzbs
+sudo install -m 755 dzbs-relay /usr/local/bin/
+sudo install -D -m 640 -g dzbs config.local.toml /etc/dzbs/config.toml
+sudo ssh-keygen -t ed25519 -N '' -C dzbs-node -f /etc/dzbs/node_key # public part → step 3
+sudo chown dzbs:dzbs /etc/dzbs/node_key /etc/dzbs/node_key.pub
+sudo -u dzbs ssh -i /etc/dzbs/node_key dzbs@GAME_HOST < /dev/null  # accept the host key once (the forced node exits on EOF)
+```
+
+Run `dzbs-relay --config /etc/dzbs/config.toml run` as a service. Example with systemd (`/etc/systemd/system/dzbs-relay.service`):
+
+```ini
+[Unit]
+Description=DZBridgeSystem relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=dzbs
+ExecStart=/usr/local/bin/dzbs-relay --config /etc/dzbs/config.toml run
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```sh
+sudo systemctl enable --now dzbs-relay
+```
+
+### 5. The mod
+
+1. Pack it with your clusters' addresses:
+   `python3 -I mod/pack_mod.py config.local.toml mod/@DZBridgeSystem/DZBridgeSystem DZBridgeSystem.pbo`
+2. Sign it with your own key (DayZ Tools, *DS Utils*) if your servers check signatures (`verifySignatures = 2`).
+3. On the Pi, put it in `Mods/@DZBridgeSystem/addons/`, its `.bikey` in `Keys/`, and list `@DZBridgeSystem` in `Mods.list` (folder `[mods] pi_dir`).
+4. Publish the same signed mod for players (e.g. Steam Workshop): it carries your cluster's addresses for the WORLDS tab.
+
+### 6. Deploy and start
+
+All from the Pi; every command is a dry run until `--write` is added.
+
+```sh
+dzbs-relay --config /etc/dzbs/config.toml mods sync --write    # Mods/ and Keys/ → every machine, -mod= set
+dzbs-relay --config /etc/dzbs/config.toml game sync --write    # server.json and TimeLogin of each map
+dzbs-relay --config /etc/dzbs/config.toml cluster restart --write
+dzbs-relay --config /etc/dzbs/config.toml list                 # trips, conflicts, age of the last backup
+```
+
+`dzbs-relay … server <map> status|start|stop` drives one map. `cfgplayerspawnpoints.xml` is left untouched: a new player gets the vanilla random spawn; only travel uses positioned arrivals.
+
+### 7. Back up the journal
+
+The journal is the only way to restore a character caught mid-transfer. Set `backup_dir` (and `backup_rsync_dest` for a copy off the Pi): `run` backs up by itself, `dzbs-relay … backup` on demand, `list` reports the age of the last copy.
+
+### Updating
+
+Rebuild, run the tests, then replace the node binary(ies), the relay binary and the configuration **together**: an old node rejects a newer configuration. After a mod change: pack, sign, copy to the Pi's `Mods/`, then `cluster update --write` (mods sync, game sync and restart; refused while a trip is in progress).
+
+### Administration dashboard (optional)
+
+`dzbs-relay … web` listens on `127.0.0.1:8080` of the Pi only. Reach it through an SSH tunnel: `ssh -L 8080:127.0.0.1:8080 user@pi`, then open http://localhost:8080.
 
 ## Roadmap
 
@@ -87,12 +186,19 @@ DZBridgeSystem first makes maps **consistent with each other**. In time it will 
 
 - [x] **Travel between maps**: character, stats and gear, with a positioned arrival.
 - [x] **Player journey**: WORLDS tab, map choice, single travel screen.
-- [ ] **Centralised mods**: one `Mods/` folder, one `Keys/` folder and a `Mods` list on the Pi, deployed to every server.
+- [x] **One character per player**: a residence map for the whole cluster; conflicts settled by the admin (`home`, `resolve`).
+- [x] **Centralised mods**: one `Mods/` folder, one `Keys/` folder and a `Mods` list on the Pi, deployed to every server (`mods sync`).
+- [x] **Centralised server configuration**: hostname, login time, `server.json` pushed from the Pi (`config sync`, `game sync`).
+- [x] **Whole-cluster operations**: coordinated restart and update, refused while a trip is in progress (`cluster restart|update`).
+- [x] **Rented FTP hosting**: mods, keys and configuration only, never travel.
+- [x] **Journal backups**: consistent hot copy, optionally sent off the Pi (`backup`).
+- [x] **Admin dashboard**: globe and whitelisted commands, on 127.0.0.1 behind an SSH tunnel (`web`).
+- [x] **Inter-map missile** (optional, off by default).
+- [ ] **Read-only audit**: compare each player's residence with every map's `players.db`, locks and open trips.
 - [ ] **Weather** per map, driven from the Pi.
 - [ ] **Resources** (economy, loot) per map.
 - [ ] **Events** per map.
 - [ ] **Zombie hordes** per map.
-- [ ] **Admin dashboard**, after the command line.
 
 ## Language
 
