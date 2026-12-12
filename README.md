@@ -64,6 +64,22 @@ Each map's `[maps.<id>.server]` names the instance folder and the server program
 
 ## Installation
 
+### Quick start: the ready-made Raspberry Pi image
+
+Each [release](https://github.com/EliteScripts/DZBridgeSystem/releases) ships `dzbs-pi-aarch64.img.xz`: Alpine Linux (diskless, the system runs in RAM), with the relay, the dashboard and the `dzbs` command already installed. It contains **no password and no key**: everything is set on the first boot.
+
+1. Write it to a USB key or SD card (≥ 2 GB): `xz -dc dzbs-pi-aarch64.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress`, or Raspberry Pi Imager / balenaEtcher.
+2. On the `DZBOOT` partition (readable on any PC), before the first boot:
+   - `authorized_keys`: paste your SSH public key. It is the only way in: root has no password.
+   - `config.toml`: copy `config.toml.example` (already adapted to the Pi) and describe your cluster. It can also be added later.
+   - `wifi.conf` (optional, Ethernet works without it): copy `wifi.conf.example`.
+3. Boot the Pi. It generates its SSH host keys and the relay keys, and copies their public halves to `DZBOOT/keys/`: paste `node_key.pub` on each game machine (step 3 below).
+4. `ssh root@<pi>` then `dzbs list`. Update the relay with `dzbs update` (signed release, refused while a trip is in progress, `dzbs update --rollback` to go back).
+
+Verify a download: `sha256sum -c SHA256SUMS`; the signature of `SHA256SUMS` is checked by `dzbs update` itself. The image is tested in QEMU (Raspberry Pi 3 model); report any problem on real hardware in the issues.
+
+The steps below are for a manual installation (any Linux, or building from source).
+
 ### Prerequisites
 
 | Where | What |
@@ -174,7 +190,7 @@ The journal is the only way to restore a character caught mid-transfer. Set `bac
 
 ### Updating
 
-Rebuild, run the tests, then replace the node binary(ies), the relay binary and the configuration **together**: an old node rejects a newer configuration. After a mod change: pack, sign, copy to the Pi's `Mods/`, then `cluster update --write` (mods sync, game sync and restart; refused while a trip is in progress).
+With the Pi image: `dzbs update` (relay and system scripts; packages and kernel by reflashing). Manual installation: rebuild, run the tests, then replace the node binary(ies), the relay binary and the configuration **together**: an old node rejects a newer configuration. After a mod change: pack, sign, copy to the Pi's `Mods/`, then `cluster update --write` (mods sync, game sync and restart; refused while a trip is in progress).
 
 ### Administration dashboard (optional)
 

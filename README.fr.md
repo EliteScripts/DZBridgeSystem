@@ -64,6 +64,22 @@ Le `[maps.<id>.server]` de chaque map indique le dossier de l'instance et le pro
 
 ## Installation
 
+### Démarrage rapide : l'image Raspberry Pi prête à l'emploi
+
+Chaque [release](https://github.com/EliteScripts/DZBridgeSystem/releases) contient `dzbs-pi-aarch64.img.xz` : Alpine Linux (sans disque, le système tourne en RAM), avec le relay, le dashboard et la commande `dzbs` déjà installés. Elle ne contient **aucun mot de passe ni aucune clé** : tout se règle au premier démarrage.
+
+1. Écrivez-la sur une clé USB ou une carte SD (≥ 2 Go) : `xz -dc dzbs-pi-aarch64.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress`, ou Raspberry Pi Imager / balenaEtcher.
+2. Sur la partition `DZBOOT` (lisible sur n'importe quel PC), avant le premier démarrage :
+   - `authorized_keys` : collez votre clé SSH publique. C'est le seul accès : root n'a pas de mot de passe.
+   - `config.toml` : copiez `config.toml.example` (déjà adapté au Pi) et décrivez votre cluster. Vous pouvez aussi l'ajouter plus tard.
+   - `wifi.conf` (facultatif, l'Ethernet suffit) : copiez `wifi.conf.example`.
+3. Démarrez le Pi. Il génère ses clés d'hôte SSH et les clés du relay, et copie leurs parties publiques dans `DZBOOT/keys/` : collez `node_key.pub` sur chaque machine de jeu (étape 3 ci-dessous).
+4. `ssh root@<pi>` puis `dzbs list`. Mettez le relay à jour avec `dzbs update` (release signée, refusée pendant un voyage, `dzbs update --rollback` pour revenir en arrière).
+
+Vérifier un téléchargement : `sha256sum -c SHA256SUMS` ; la signature de `SHA256SUMS` est vérifiée par `dzbs update` lui-même. L'image est testée dans QEMU (modèle Raspberry Pi 3) ; signalez tout problème sur du vrai matériel dans les issues.
+
+Les étapes ci-dessous décrivent une installation manuelle (n'importe quel Linux, ou compilation depuis les sources).
+
 ### Prérequis
 
 | Où | Quoi |
@@ -174,7 +190,7 @@ Le journal est le seul moyen de restaurer un personnage pris en plein transfert.
 
 ### Mettre à jour
 
-Recompilez, lancez les tests, puis remplacez **ensemble** le ou les binaires du node, celui du relay et la configuration : un node ancien refuse une configuration plus récente. Après une modification du mod : empaqueter, signer, copier dans `Mods/` du Pi, puis `cluster update --write` (sync des mods, sync du jeu et redémarrage ; refusé pendant un voyage).
+Avec l'image du Pi : `dzbs update` (relay et scripts système ; paquets et noyau en reflashant). Installation manuelle : recompilez, lancez les tests, puis remplacez **ensemble** le ou les binaires du node, celui du relay et la configuration : un node ancien refuse une configuration plus récente. Après une modification du mod : empaqueter, signer, copier dans `Mods/` du Pi, puis `cluster update --write` (sync des mods, sync du jeu et redémarrage ; refusé pendant un voyage).
 
 ### Dashboard d'administration (facultatif)
 
