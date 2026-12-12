@@ -1,0 +1,26 @@
+# Rust build
+/target/
+# Local working tools (Claude Code, tracking dashboard, PROTOCOL.md, handoff notes)
+/.claude/
+/handoff.md
+# Temporary files of atomic writes
+*.tmp
+# Secrets and machine configuration
+.env
+*.key
+config.local.toml
+# Local infra (paths, IPs, SSH) — never published
+CLAUDE.local.md
+# Local tools (venv, index, extracted vanilla scripts)
+/.tools/
+# Bohemia DayZ Tools (licensed binaries, redistribution forbidden)
+/DayZTools/
+# Python cache
+__pycache__/
+/PROTOCOL.md
+# Kept locally, not published: working docs, generators, sources of the images, dev notes
+/docs/
+/tools/
+/branding/
+/CLAUDE.md
+/mod/server.example.json

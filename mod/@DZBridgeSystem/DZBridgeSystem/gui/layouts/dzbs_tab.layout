@@ -1,0 +1,349 @@
+FrameWidgetClass dzbs_tab_root {
+ position 0 0
+ size 1 1
+ hexactpos 1
+ vexactpos 1
+ hexactsize 0
+ vexactsize 0
+ {
+  PanelWidgetClass dzbs_list_bg {
+   ignorepointer 1
+   color 0 0 0 0.549
+   position 80 0
+   size 0.63 1
+   hexactpos 1
+   vexactpos 1
+   hexactsize 0
+   vexactsize 0
+   style rover_sim_colorable
+   "no focus" 1
+  }
+  GridSpacerWidgetClass dzbs_list_head {
+   ignorepointer 1
+   color 0 0 0 1
+   position 80 0
+   size 0.63 40
+   hexactpos 1
+   vexactpos 1
+   hexactsize 0
+   vexactsize 1
+   "no focus" 1
+   Padding 0
+   Margin 0
+   "Size To Content H" 1
+   Columns 4
+   Rows 1
+   {
+    FrameWidgetClass dzbs_head_name {
+     ignorepointer 1
+     size 1 1
+     hexactpos 1
+     vexactpos 1
+     hexactsize 0
+     vexactsize 0
+     {
+      TextWidgetClass dzbs_head_name_text {
+       ignorepointer 1
+       position 4 0
+       size 1 0.55
+       valign center_ref
+       hexactpos 1
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       text "#STR_DZBS_COL_SERVER"
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 0
+       "exact text size" 18
+       "text valign" center
+      }
+     }
+    }
+    FrameWidgetClass dzbs_head_map {
+     ignorepointer 1
+     size 120 1
+     hexactpos 1
+     vexactpos 1
+     hexactsize 1
+     vexactsize 0
+     {
+      TextWidgetClass dzbs_head_map_text {
+       ignorepointer 1
+       size 1 0.55
+       valign center_ref
+       hexactpos 1
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       text "#STR_DZBS_COL_MAP"
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 0
+       "exact text size" 18
+       "text halign" center
+       "text valign" center
+      }
+     }
+    }
+    FrameWidgetClass dzbs_head_players {
+     ignorepointer 1
+     size 120 1
+     hexactpos 1
+     vexactpos 1
+     hexactsize 1
+     vexactsize 0
+     {
+      TextWidgetClass dzbs_head_players_text {
+       ignorepointer 1
+       size 1 0.55
+       valign center_ref
+       hexactpos 1
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       text "#STR_DZBS_COL_PLAYERS"
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 0
+       "exact text size" 18
+       "text halign" center
+       "text valign" center
+      }
+     }
+    }
+    FrameWidgetClass dzbs_head_ping {
+     ignorepointer 1
+     size 100 1
+     hexactpos 1
+     vexactpos 1
+     hexactsize 1
+     vexactsize 0
+     {
+      TextWidgetClass dzbs_head_ping_text {
+       ignorepointer 1
+       size 1 0.55
+       valign center_ref
+       hexactpos 1
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       text "#STR_DZBS_COL_PING"
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 0
+       "exact text size" 18
+       "text halign" center
+       "text valign" center
+      }
+     }
+    }
+   }
+  }
+  ScrollWidgetClass dzbs_list_scroller {
+   ignorepointer 0
+   color 0 0 0 0.1961
+   position 80 40
+   size 0.63 190
+   hexactpos 1
+   vexactpos 1
+   hexactsize 0
+   vexactsize 1
+   "no focus" 1
+   "Ignore invisible" 0
+   "Scrollbar V" 1
+   {
+    WrapSpacerWidgetClass dzbs_list_content {
+     ignorepointer 1
+     position 0 0.005
+     size 1 0.99
+     hexactpos 1
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+     "no focus" 1
+     Padding 0
+     Margin 0
+     "Size To Content H" 1
+     "Size To Content V" 1
+    }
+   }
+  }
+  PanelWidgetClass dzbs_list_foot {
+   ignorepointer 1
+   color 0 0 0 1
+   position 80 0
+   size 0.63 40
+   valign bottom_ref
+   hexactpos 1
+   vexactpos 1
+   hexactsize 0
+   vexactsize 1
+   style rover_sim_colorable
+   {
+    TextWidgetClass dzbs_status {
+     ignorepointer 1
+     size 1 20
+     halign center_ref
+     valign center_ref
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 1
+     text ""
+     font "gui/fonts/sdf_MetronLight24"
+     "text offset" -10 0
+     "exact text" 0
+     text_proportion 0.8
+     "text halign" right
+     "text valign" center
+    }
+   }
+  }
+  WrapSpacerWidgetClass dzbs_cards {
+   ignorepointer 1
+   position 90 240
+   size 0.61 0.76
+   hexactpos 1
+   vexactpos 1
+   hexactsize 0
+   vexactsize 0
+   Padding 0
+   Margin 10
+   content_halign left
+   content_valign top
+  }
+  PanelWidgetClass dzbs_right_head {
+   ignorepointer 1
+   color 0 0 0 1
+   position 81 0
+   size 0.27 40
+   halign right_ref
+   hexactpos 1
+   vexactpos 1
+   hexactsize 0
+   vexactsize 1
+   style rover_sim_colorable
+   "no focus" 1
+   {
+    TextWidgetClass dzbs_right_head_text {
+     ignorepointer 1
+     size 1 22
+     halign center_ref
+     valign center_ref
+     hexactpos 1
+     vexactpos 1
+     hexactsize 0
+     vexactsize 1
+     text "#STR_server_browser_menu_server_details"
+     font "gui/fonts/sdf_MetronLight24"
+     "exact text" 0
+     "exact text size" 24
+     "text halign" center
+     "text valign" center
+    }
+   }
+  }
+  PanelWidgetClass dzbs_desc_bg {
+   ignorepointer 1
+   color 0 0 0 0.549
+   position 81 40
+   size 0.27 380
+   halign right_ref
+   hexactpos 1
+   vexactpos 1
+   hexactsize 0
+   vexactsize 1
+   style rover_sim_colorable
+   "no focus" 1
+   {
+    TextWidgetClass dzbs_desc_name {
+     ignorepointer 1
+     position 20 20
+     size 0.9 30
+     hexactpos 1
+     vexactpos 1
+     hexactsize 0
+     vexactsize 1
+     text ""
+     font "gui/fonts/sdf_MetronBook24"
+     "exact text" 1
+     "exact text size" 26
+     "text valign" center
+    }
+    TextWidgetClass dzbs_desc_ip {
+     ignorepointer 1
+     position 20 56
+     size 0.9 24
+     hexactpos 1
+     vexactpos 1
+     hexactsize 0
+     vexactsize 1
+     text ""
+     font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 18
+     "text valign" center
+     color 0.62 0.62 0.62 1
+    }
+    MultilineTextWidgetClass dzbs_desc_text {
+     ignorepointer 1
+     position 20 96
+     size 0.9 260
+     hexactpos 1
+     vexactpos 1
+     hexactsize 0
+     vexactsize 1
+     text ""
+     font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 18
+     wrap 1
+     color 0.86 0.86 0.86 1
+    }
+   }
+  }
+  PanelWidgetClass dzbs_ip_input_bg {
+   ignorepointer 1
+   color 0 0 0 0.549
+   position 81 428
+   size 0.27 30
+   halign right_ref
+   hexactpos 1
+   vexactpos 1
+   hexactsize 0
+   vexactsize 1
+   style Outline
+   {
+    EditBoxWidgetClass dzbs_ip_input {
+     clipchildren 0
+     ignorepointer 1
+     position 0 0
+     size 0.96 0.8
+     halign center_ref
+     valign center_ref
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+     style ServerBrowser
+     "limit visible" 0
+     "Use default text" 0
+     "exact text" 0
+     font "gui/fonts/sdf_MetronLight24"
+    }
+   }
+  }
+  ButtonWidgetClass dzbs_add {
+   ignorepointer 0
+   color 0 0 0 1
+   position 81 462
+   size 0.27 30
+   halign right_ref
+   hexactpos 1
+   vexactpos 1
+   hexactsize 0
+   vexactsize 1
+   style DayZDefaultButtonBottom
+   text "#STR_DZBS_ADD_ADDRESS"
+   text_proportion 0.55
+   font "gui/fonts/sdf_MetronLight24"
+  }
+ }
+}

@@ -1,0 +1,12 @@
+PanelWidgetClass dzbs_eyes_root {
+ ignorepointer 1
+ color 0 0 0 1
+ position 0 0
+ size 1 1
+ hexactpos 1
+ vexactpos 1
+ hexactsize 0
+ vexactsize 0
+ priority 10000
+ style rover_sim_colorable
+}

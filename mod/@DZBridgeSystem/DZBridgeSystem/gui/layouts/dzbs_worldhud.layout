@@ -1,0 +1,66 @@
+FrameWidgetClass dzbs_hud_root {
+ ignorepointer 1
+ position 0 0
+ size 72 24
+ hexactpos 1
+ vexactpos 1
+ hexactsize 1
+ vexactsize 1
+ priority 900
+ {
+  ImageWidgetClass dzbs_hud_icon {
+   ignorepointer 1
+   position 0 0
+   size 24 24
+   hexactpos 1
+   vexactpos 1
+   hexactsize 1
+   vexactsize 1
+   mode blend
+   "src alpha" 1
+   stretch 1
+  }
+  ImageWidgetClass dzbs_hud_door {
+   visible 0
+   ignorepointer 1
+   position 0 0
+   size 24 24
+   hexactpos 1
+   vexactpos 1
+   hexactsize 1
+   vexactsize 1
+   mode blend
+   "src alpha" 1
+   stretch 1
+  }
+  ImageWidgetClass dzbs_hud_status {
+   visible 0
+   ignorepointer 1
+   position 46 0
+   size 24 24
+   hexactpos 1
+   vexactpos 1
+   hexactsize 1
+   vexactsize 1
+   mode blend
+   "src alpha" 1
+   stretch 1
+  }
+  TextWidgetClass dzbs_hud_text {
+   visible 0
+   ignorepointer 1
+   position 0 0
+   size 40 24
+   hexactpos 1
+   vexactpos 1
+   hexactsize 1
+   vexactsize 1
+   text ""
+   font "gui/fonts/sdf_MetronBook24"
+   "exact text" 1
+   "exact text size" 22
+   "text halign" left
+   "text valign" center
+  }
+ }
+}

@@ -1,0 +1,259 @@
+# DZBridgeSystem — example configuration (SINGLE SOURCE OF TRUTH).
+# The relay reads it; `dzbs-node generate --config <this file> --write` derives from it, for each map,
+# $profile:dzbs/server.json (read by the mod) and TimeLogin. cfgplayerspawnpoints.xml stays untouched (random spawn).
+# Copy to config.local.toml (ignored by git) and replace paths and addresses.
+
+[relay]
+journal_path = "/var/lib/dzbs/journal.db"
+# Lifetime of a lock, renewed by the relay while it runs. The mod NEVER lets it expire
+# (otherwise two playable copies would be possible): a stale lock stays in place and the player
+# waits. `dzbs-relay list` reports these locks; restart `run`, or `resolve` in case of conflict.
+lock_ttl_secs = 60
+# Cluster on ONE machine: the SSH command to its node. Several PCs: leave empty and
+# declare one [hosts.<id>] per machine (see below).
+node_command = ["ssh", "-i", "/etc/dzbs/node_key", "dzbs@SERVER_HOST"]
+# Compliance before any trip: every mod of the source must exist on the target with the same
+# .pbo files, and the DayZ server must be the same executable. Otherwise the trip is refused before the lock.
+# "strict" (default) or "off" (not recommended: the stuff of an unknown class disappears on arrival).
+# conformity = "strict"
+# capture_timeout_secs = 300   # without a save ack beyond this: transfer cancelled
+# poll_interval_ms = 1000
+# node_timeout_secs = 30
+# connect_timeout_secs = 10    # first reply of a fresh session (host off) and ssh ConnectTimeout
+# Journal backup (snapshots of characters in transfer): `dzbs-relay backup`, and automatic
+# inside `run`. ABSOLUTE folder, different from the journal's. Copies journal-YYYYMMDD-HHMMSS.db in 0600.
+# backup_dir = "/srv/dzbs/backup"
+# backup_every_hours = 6        # `list` warns if the latest copy is older than 2 x this duration
+# backup_keep = 28              # copies kept (rotation)
+# Off the Pi (latest copy only). DEDICATED ssh key, restricted on the host in authorized_keys:
+#   command="rrsync -wo /path/to/backup",restrict ssh-ed25519 AAAA...
+# backup_rsync_dest = "dzbs-backup@HOST:./"
+# backup_rsync_ssh = ["ssh", "-i", "/etc/dzbs/backup_key", "-o", "BatchMode=yes"]
+
+# In-game settings (default values shown).
+# Residence map: a single character per player across the whole cluster.
+# A new player resides on the map they join. On any other map than their own, they are
+# sent back automatically by the client mod.
+# Optional: name identical for all servers, written into the `hostname` line of each
+# map's `server_cfg` by `dzbs-node generate`, and cluster name shown in the mod's
+# "WORLDS" menu (written by mod/pack_mod.py), with its description.
+# `root`: each map is a standard DayZ installation in {root}/<id>/ (DayZServer, keys/,
+# mpmissions/, serverDZ.cfg…); only `profiles/` is added. Paths, address (127.0.0.1) and
+# server command (map port, `-mod=`) are derived from it; what the map writes wins.
+[cluster]
+root = "/srv/dayz"
+# mod = "@DZBridgeSystem"      # default
+# hostname = "DZBridge"
+# description = "Chernarus hub, trips to Livonia, Sakhal and Badlands."   # ≤ 500 characters, no " or ;
+
+# Admins: SteamID64 (17 digits), list kept on the Pi only. No in-game command:
+# the admin drives from the Pi (dzbs-relay … server <map> status|start|stop).
+[admins]
+steam_ids = []
+
+[game]
+combat_window_secs = 30   # trip refused after recent damage; entering the zone mid-fight does not protect
+cooldown_secs = 60        # minimum delay between two requests
+lock_notice_secs = 15     # "the relay is slow" message beyond this
+action_radius_m = 3.0     # distance to the bed to offer "Sleep …"
+retry_secs = 3            # client: delay between two connection attempts
+retry_max = 60            # client: max attempts
+refuse_timeout_secs = 5   # refused player (other map, conflict): disconnected after this delay at the latest
+relay_alive_secs = 60     # max age of the relay heartbeat (written every 10 s); beyond it, unknown player: HELLO on the hub only, redirected to the hub elsewhere; range [20, 3600]
+
+# Inter-map missile (optional, off by default). Uses the game's own SCUD model (Nasdara data,
+# shipped with every DayZ install: no DLC needed to see it). When enabled, the mod stands a
+# missile on each map's launch site; "Launch the missile" starts the countdown (growing smoke),
+# then the missile lifts off; a new one stands after reload_secs.
+[missile]
+enabled = false
+countdown_secs = 20       # smoke at the foot before lift-off; range [5, 120]
+reload_secs = 300         # next missile on the site; range [30, 86400]
+# One launch base per map at most: the missile, its launch control building (40 m behind,
+# along `heading`) and a fuel tank. It must stand at least 500 m from every bed and arrival
+# point of the map's gates (checked when the config loads): launches stay away from travellers.
+# Pick a military place of the map; `position` = foot of the missile [x, altitude, z].
+# [[missile.sites]]
+# map = "chernarus"
+# name = "North missile base"          # example: your own name for the place
+# position = [0.0, 0.0, 0.0]          # replace with real coordinates; altitude is taken from the ground
+# heading = 90.0
+
+# Travel time = base_secs + secs_per_1000km × real distance between the two maps' `geo`.
+# It is carried by the arrival map's login timer (`TimeLogin` of db/globals.xml,
+# written by `dzbs-node generate`): the client connects right away and the relay injects the
+# profile during this countdown. A map's TimeLogin = its shortest incoming trip, at least
+# login_min_secs; a longer trip adds the difference as client-side waiting.
+# NB: TimeLogin applies to EVERY connection to the map, players not in transfer included.
+# (`respawnTime` in serverDZ.cfg has nothing to do with it: it is the delay after a death.)
+# Client mod: addresses (IP or host name, WITHOUT port) offered in the "WORLDS" menu.
+# Written into the mod's config.cpp by `python3 -I mod/pack_mod.py <config> <mod> <output.pbo>`.
+# The player can add their own; the maps' cards come from the DayZ browser filtered on the IP.
+[client]
+ips = []
+
+# Cluster mods, kept on the Pi: `dzbs-relay mods sync` (dry run), then `--write`.
+#   Pi, in pi_dir: Mods/@X/…  Keys/*.bikey  Mods.list (one @Mod per line, load order)
+#   1. rsync copies Mods/ and Keys/ to host_dir (--delete limited to these two folders);
+#   2. the node links each @Mod and each key into every map's instance ([maps.X.server] dir),
+#      replaces a `keys` that would be a link with a real folder (original keys linked one by one,
+#      original folder never modified) and writes dzbs-mods.list;
+#   3. at startup, -mod= = the mods of Mods.list, then those already in `command`.
+# The node only removes or replaces its own links (those pointing into host_dir).
+# DEDICATED rsync key (not the node's), restricted on the host in authorized_keys:
+#   command="rrsync -wo /srv/dayz/mods-pi",restrict ssh-ed25519 AAAA… dzbs-mods
+# Local or remote is detected from rsync_dest: `user@host:` = ssh (LAN or WireGuard, no password
+# prompt, no waiting forever); a local path = direct copy, no ssh.
+# [mods]
+# pi_dir = "/srv/dzbs"
+# host_dir = "/srv/dayz/mods-pi"
+# rsync_dest = "dzbs@SERVER_HOST:"     # root = the folder imposed by rrsync
+# rsync_ssh = ["ssh", "-i", "/etc/dzbs/mods_key", "-o", "BatchMode=yes"]
+
+# ── Several PCs (optional) ──
+# One dzbs-node per machine, launched with `serve --config … --host <id>`: it only sees its maps.
+# The relay sends each operation to the map's PC; a powered-off PC only blocks its own maps (a
+# trip to or from it waits, and never copies the character until both PCs are
+# locked). Each map names its machine with `host = "<id>"`.
+# On the machine side, the node's key is forced: command="dzbs-node serve --config … --host <id>",restrict
+# [hosts.pca]
+# node_command = ["ssh", "-T", "-i", "/etc/dzbs/node_key", "dzbs@PC_A"]
+# mods_rsync_dest = "dzbs@PC_A:"          # required with [mods] as soon as there are several hosts
+# mods_host_dir = "/srv/dayz/mods-pi"     # default: [mods] host_dir
+# [hosts.pcb]
+# node_command = ["ssh", "-T", "-i", "/etc/dzbs/node_key", "dzbs@PC_B"]
+# mods_rsync_dest = "dzbs@PC_B:"
+#
+# Rented hosting (Nitrado…, FTP only, Linux or Windows): `transport = "ftp"`. The relay
+# syncs mods, keys and administration over FTP (`curl` binary required on the Pi),
+# incrementally (size + date), dry run by default, `--write` to write:
+#   dzbs-relay mods sync [--write]      dzbs-relay config sync [--write]
+# NO TRAVEL: modifying players.db over FTP would require replacing the whole file while
+# the server is using it (corruption, players rolled back). The config is therefore REFUSED if a
+# [[gates]] has `map` or `links_to` on an FTP host. These maps have no gate; the relay does not
+# drive them (no `server …`, no residence). Their -mod= is set in the host's
+# control panel: `mods sync` prints the line to copy.
+# Remote deletions: ONLY files listed in the dzbs-manifest*.json manifest that
+# we dropped there during the previous sync; the rest of the rented server is never touched.
+# storage_*/ and players.db* never go out. FTP paths are relative to the login folder.
+# Switch from the command line (or the dashboard's ⚙ button next to Stop): only edits the
+# table's `transport` line, or its address (last element of `node_command` for SSH, `ftp_url`
+# for FTP), after validation, with a timestamped backup of the config. Never a password:
+#   dzbs-relay host pcrented transport ftp [--write]
+#   dzbs-relay host pcrented address ftps://ftp.example.net:21 [--write]
+# [hosts.pcrented]
+# transport = "ftp"                     # "ssh" (default) or "ftp"
+# os = "windows"                        # "linux" | "windows" (informative)
+# ftp_url = "ftps://ftp.example.net/"   # ftps:// = TLS from the connection (port 990 usually);
+#                                       # ftpes:// = ftp:// then AUTH TLS (port 21). Plain ftp://
+#                                       # refused unless ftp_insecure = true (unencrypted password).
+#                                       # host[:port] only: never credentials in the URL.
+# ftp_netrc = "/etc/dzbs/ftp.netrc"     # chmod 600: "machine ftp.example.net login X password Y".
+#                                       # NEVER a password in this config.
+# ftp_mods_dir = "/"                    # @Mod folders (default "/")
+# ftp_keys_dir = "/keys"                # .bikey keys (default "/keys")
+# ftp_admin_dir = "/administration"     # receives <subfolder>/ of each map (like [admin] host_dir)
+# node_command = [...]                  # ignored with ftp; keeping it allows switching back to ssh
+
+# ── Administration kept on the Pi (optional): `dzbs-relay config sync [--write]` ──
+# pi_dir mirrors host_dir: one subfolder per map (serverDZ.cfg, ban.txt, whitelist.txt,
+# mpmissions/…). Edit on the Pi; sync applies hostname and TimeLogin there (like generate), then
+# pushes to each host the subfolder of its maps (rsync --delete limited to that subfolder).
+# NEVER player data: storage_*/ and players.db* are excluded from the copy, hence also
+# protected on the host side; a Pi that contained any refuses every synchronisation.
+# A map whose mission_dir is not under host_dir stays managed by hand (warning).
+# DEDICATED rsync key, restricted on the host:
+#   command="rrsync -wo /srv/dayz/administration",restrict ssh-ed25519 AAAA… dzbs-admin
+# Several PCs: [hosts.<id>] admin_rsync_dest (required), admin_host_dir (optional).
+# [admin]
+# pi_dir = "/srv/dzbs/Admin"
+# host_dir = "/srv/dayz/administration"
+# rsync_dest = "dzbs@SERVER_HOST:"
+# rsync_ssh = ["ssh", "-i", "/etc/dzbs/admin_key", "-o", "BatchMode=yes"]
+
+[travel]
+base_secs = 3
+secs_per_1000km = 2.0
+max_secs = 60
+login_min_secs = 5        # floor (0 to 60); 0 = no loading time: a player arriving before the injection is refused then retries on their own
+
+# --- Per-player mod data (optional) ------------------------------------------------------------
+# Terje (profiles/<uid>.dat, names_index) and Inedia (inedia/*/playerstorage/) are built in.
+# Any other file specific to a player is declared here; it follows the player (copied to the target
+# BEFORE their players.db row, deleted from the source afterwards, rollback included).
+#   root     : "profile" (= the map's profile_dir), "storage" (= storage_dir) or "terje" (= terje_dir)
+#   path     : 1 to 4 segments separated by "/"; the LAST contains exactly once {uid} or
+#              {uid_trim} (uid without trailing "="); a preceding segment may be "*" (a single
+#              folder level, no "**"); never "..", never absolute. Only THIS player's file is read.
+#   required : true (default) = a different file already on the target blocks the transfer
+#   soft     : true = index file, conflict reported but non-blocking (never overwritten)
+# Expansion examples: CHECK on your server (naming and folders not confirmed; look at
+# what the game writes under profile_dir after a session, then adapt).
+# [[player_files]]
+# root = "profile"
+# path = "ExpansionMod/Quests/PlayerData/{uid}.json"
+#
+# [[player_files]]
+# root = "profile"
+# path = "ExpansionMod/Hardline/PlayerData/{uid}.json"
+#
+# [[player_files]]            # "*" example: one module per folder (here under storage_dir)
+# root = "storage"
+# path = "mymod/*/{uid_trim}.bin"
+# soft = true
+
+# With `[cluster] root`: a map fits in 4 lines. Paths derived for `chernarus`:
+#   mission_dir = {root}/chernarus/mpmissions/<mission>   storage_dir = {mission_dir}/storage_1
+#   profile_dir = {root}/chernarus/profiles               server.dir  = {root}/chernarus
+[maps.chernarus]
+hub = true
+name = "Chernarus"
+mission = "dayzOffline.chernarusplus"
+port = 2302
+geo = [43.0, 47.5]             # [latitude, longitude] on the world map
+# address = "PUBLIC_ADDRESS"   # given to clients; default 127.0.0.1 (mandatory outside a local bench)
+# host = "pca"                 # this server's machine ([hosts.<id>]); unneeded with a single host
+# server_cfg = "/srv/dayz/chernarus/serverDZ.cfg"  # optional: hostname managed by generate
+# terje_dir = "/srv/dayz/chernarus/profiles/TerjeSettings"
+
+[maps.livonia]
+name = "Livonia"
+mission = "dayzOffline.enoch"
+port = 2402
+geo = [54.5, 23.5]
+# Without `[cluster] root`, everything is written out: mission_dir, storage_dir, profile_dir and
+# server = { dir = "…", command = ["./DayZServer", "-config=serverDZ.cfg", "-port=2402", "-profiles=profiles", "-mod=@DZBridgeSystem"] }
+
+# One gate per direction. `map` = where the gate is; `links_to` = where it leads.
+[[gates]]
+id = "c_to_l"
+map = "chernarus"
+links_to = "livonia"
+position = [1433.499, 434.37, 15334.269]          # fallback: arrival if the bed is not placed on `map`
+bed = [1431.6273, 434.8594, 15329.7207, 159.15]   # bed on `map` (x, alt, z, heading): the player lies down on it to
+                                                  # leave, and wakes up on it when arriving from `links_to` (old name: sign)
+departure_secs = 0        # time lying down before falling asleep (the mod enforces 4 s minimum: animation); getting up,
+                          # moving away from the bed or being hit cancels
+zone_radius_m = 10.0      # gate zone around the object (0 = none)
+protection = "safezone"   # none | safezone (no damage to players) | walls (walls below)
+# walls = "walls_c_to_l.json"    # with protection = "walls": ObjectSpawner file in $profile:dzbs/
+# smoke = true                   # default true: smoke next to the bed when players are in the opposite
+#                                # gate's zone (no real object, info delayed by < 10 s)
+# smoke_offset = [2.0, 0.0, 0.0] # smoke position relative to the bed (model frame), default [2, 0, 0]
+# wreck_offset = [-4.5, 0.0, 0.0, 0.0]   # V3S truck wreck relative to the bed (x, y, z, heading), on the ground
+# Custom decor (takes priority): $profile:dzbs/dzbs_<map_id>.json (e.g. dzbs_chernarus.json), ObjectSpawner export from the
+# DayZ editor, one file per map. Each server places the objects within 40 m of the
+# `bed` of one of its gates; each "...\beds\..." model becomes a departure and wake-up bed
+# (free bed at random on arrival). Fire barrels of the export
+# (bldr_misc_firebarrel_*) are not placed. Gate without a bed in this file: camp bed + decor above.
+
+[[gates]]
+id = "l_to_c"
+map = "livonia"
+links_to = "chernarus"
+position = [4208.917, 490.744, 123.636]
+bed = [4209.5845, 491.0477, 120.8068, 349.18]
+departure_secs = 10
+zone_radius_m = 12.0
+protection = "walls"
+walls = "walls_l_to_c.json"
