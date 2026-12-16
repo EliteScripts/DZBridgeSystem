@@ -71,6 +71,8 @@ select { font: 600 14px "Barlow Condensed", sans-serif; color: var(--ink); backg
   <div id="servers"></div>
   <div id="global">
     <span data-i18n="Trips in progress">Trips in progress</span><button data-run='{"cmd":"list"}' data-i18n="Show">Show</button><span></span>
+    <span data-i18n="Trip history">Trip history</span><button data-run='{"cmd":"events"}' data-i18n="Show">Show</button><span></span>
+    <span data-i18n="Audit (players / maps)">Audit (players / maps)</span><button data-run='{"cmd":"audit"}' data-i18n="Check">Check</button><span></span>
     <span data-i18n="Mods (Pi → PC)">Mods (Pi → PC)</span><button data-run='{"cmd":"mods"}' data-i18n="Simulate">Simulate</button><button class="warn" data-run='{"cmd":"mods","write":true}' data-i18n-confirm="Apply the mods on every PC?" data-i18n="Apply">Apply</button>
     <span data-i18n="Configuration (Pi → PC)">Configuration (Pi → PC)</span><button data-run='{"cmd":"config"}' data-i18n="Simulate">Simulate</button><button class="warn" data-run='{"cmd":"config","write":true}' data-i18n-confirm="Push the Pi's configuration to every PC?" data-i18n="Apply">Apply</button>
     <span data-i18n="Game settings (Pi → servers)">Game settings (Pi → servers)</span><button data-run='{"cmd":"game"}' data-i18n="Simulate">Simulate</button><button class="warn" data-run='{"cmd":"game","write":true}' data-i18n-confirm="Write server.json and TimeLogin on every server?" data-i18n="Apply">Apply</button>

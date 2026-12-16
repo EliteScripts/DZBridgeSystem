@@ -1265,6 +1265,35 @@ fn audit_lists_open_trips_without_judging_them() {
     assert!(matches!(rep.in_transit.as_slice(), [(t, found)] if t.tid == tid && found.len() == 1));
 }
 
+/// Link whose `Unlock` times out (node unreachable at that precise moment).
+struct NoUnlock<'a>(&'a mut MemLink);
+
+impl NodeLink for NoUnlock<'_> {
+    fn call(&mut self, tid: Option<&Tid>, token: Option<u64>, op: Op) -> Result<Reply, LinkError> {
+        if matches!(op, Op::Unlock { .. }) {
+            return Err(LinkError::Timeout);
+        }
+        self.0.call(tid, token, op)
+    }
+}
+
+#[test]
+fn restore_with_failed_unlock_finished_by_keep_source() {
+    let (w, mut e, tid, mut link) = absent_from_both("restore-unlock");
+    let snap = e.journal.snapshot(&tid).unwrap();
+    let r = crate::resolve::restore_source(&mut e.journal, &mut NoUnlock(&mut link), &all_maps(&w), &tid, 20, true);
+    assert!(matches!(&r, Err(crate::resolve::ResolveError::Node(m)) if m.contains("--keep-source")), "{r:?}");
+    assert_eq!(row_data(&w.cher), Some(snap.blob.clone()), "row restored before the unlock");
+    assert!(w.cher.join(format!("profile/dzbs/state/locks/{UID}.json")).exists(), "locks still there");
+    // The advertised follow-up releases the locks without writing anything.
+    let msg = crate::resolve::keep_source(&mut e.journal, &mut link, &tid, 21).unwrap();
+    assert!(msg.starts_with("resolved"), "{msg}");
+    assert!(!w.cher.join(format!("profile/dzbs/state/locks/{UID}.json")).exists());
+    assert!(!w.livo.join(format!("profile/dzbs/state/locks/{UID}.json")).exists());
+    assert_eq!(e.journal.get(&tid).unwrap().lock_token, None);
+    assert_eq!(row_data(&w.cher), Some(snap.blob));
+}
+
 fn all_maps(w: &World) -> Vec<MapId> {
     w.config.maps.keys().cloned().collect()
 }

@@ -33,6 +33,7 @@ const FR = {
   "World clock": "Horloge du monde", "one hour, several time zones": "une heure, plusieurs fuseaux",
   "Administration": "Administration",
   "Trips in progress": "Voyages en cours", "Show": "Afficher",
+  "Trip history": "Historique des voyages", "Audit (players / maps)": "Audit (joueurs / maps)", "Check": "Vérifier",
   "A trip is refused this long after taking damage.": "Un voyage est refusé pendant ce délai après une blessure.",
   "Minimum delay between two travel requests of a player.": "Délai minimum entre deux demandes de voyage d'un joueur.",
   "Beyond this wait, the player is told the relay is slow.": "Au-delà de cette attente, le joueur est prévenu que le relay est lent.",

@@ -41,6 +41,15 @@ enum Cmd {
     Run,
     /// Lists the transfers in progress and the conflicts.
     List,
+    /// Trip history from the journal (append-only): one trip, or the most recent events.
+    Events {
+        /// Only this trip (tid column of `list`).
+        #[arg(long)]
+        tid: Option<String>,
+        /// Number of most recent events shown.
+        #[arg(long, default_value_t = 30)]
+        last: u32,
+    },
     /// Read-only audit: residence and open trips of every known player against each map's
     /// players.db. Writes nothing; exit code 1 if a discrepancy is found.
     Audit,
@@ -221,6 +230,13 @@ fn main() -> anyhow::Result<()> {
             if let (None, Some(dest)) = (&to, &relay.backup_rsync_dest) {
                 backup::rsync(&f, dest, &relay.backup_rsync_ssh)?;
                 println!("sent to {dest}");
+            }
+            Ok(())
+        }
+        Cmd::Events { tid, last } => {
+            let tid = tid.map(|t| dzbs_core::Tid::new(&t)).transpose().map_err(|e| anyhow::anyhow!("tid: {e}"))?;
+            for e in journal.events(tid.as_ref(), last)? {
+                println!("{}  {}  {} -> {}  {}", e.at, e.tid, e.from.as_deref().unwrap_or("-"), e.to, e.detail);
             }
             Ok(())
         }

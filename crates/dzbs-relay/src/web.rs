@@ -254,6 +254,8 @@ fn args_for(a: &Action, config: &Config) -> Result<Vec<String>, String> {
     };
     match a.cmd.as_str() {
         "list" => Ok(vec!["list".into()]),
+        "events" => Ok(vec!["events".into()]),
+        "audit" => Ok(vec!["audit".into()]),
         "backup" => Ok(vec!["backup".into()]),
         "mods" => Ok(w(vec!["mods".into(), "sync".into()])),
         "config" => Ok(w(vec!["config".into(), "sync".into()])),
@@ -469,6 +471,8 @@ mod tests {
     fn command_whitelist() {
         let c = Config::parse(include_str!("../../../config.example.toml")).unwrap();
         assert_eq!(args_for(&action(r#"{"cmd":"config","write":true}"#), &c).unwrap(), ["config", "sync", "--write"]);
+        assert_eq!(args_for(&action(r#"{"cmd":"audit","write":true}"#), &c).unwrap(), ["audit"], "read-only: --write ignored");
+        assert_eq!(args_for(&action(r#"{"cmd":"events"}"#), &c).unwrap(), ["events"]);
         assert_eq!(args_for(&action(r#"{"cmd":"server","map":"chernarus","action":"status"}"#), &c).unwrap(), ["server", "chernarus", "status"]);
         for bad in [
             r#"{"cmd":"resolve"}"#,

@@ -35,6 +35,16 @@ pub enum JournalError {
     SchemaTooNew(u32),
 }
 
+/// One line of the append-only trip history (states as stored).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Event {
+    pub tid: String,
+    pub at: i64,
+    pub from: Option<String>,
+    pub to: String,
+    pub detail: String,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Transfer {
     pub tid: Tid,
@@ -424,8 +434,25 @@ impl Journal {
 
     #[cfg(test)]
     pub(crate) fn event_details(&self, tid: &Tid) -> Result<Vec<String>, JournalError> {
-        let mut st = self.conn.prepare("SELECT detail FROM events WHERE tid = ?1 ORDER BY id")?;
-        let v = st.query_map(params![tid.as_str()], |r| r.get(0))?.collect::<Result<Vec<String>, _>>()?;
+        Ok(self.events(Some(tid), u32::MAX)?.into_iter().map(|e| e.detail).collect())
+    }
+
+    /// Trip history, oldest first: every event of `tid`, or the `last` most recent of all trips.
+    pub fn events(&self, tid: Option<&Tid>, last: u32) -> Result<Vec<Event>, JournalError> {
+        let map = |r: &rusqlite::Row<'_>| Ok(Event { tid: r.get(0)?, at: r.get(1)?, from: r.get(2)?, to: r.get(3)?, detail: r.get(4)? });
+        let mut v = match tid {
+            Some(t) => {
+                let mut st = self.conn.prepare("SELECT tid, at, from_state, to_state, detail FROM events WHERE tid = ?1 ORDER BY id DESC LIMIT ?2")?;
+                let rows = st.query_map(params![t.as_str(), i64::from(last)], map)?.collect::<Result<Vec<_>, _>>()?;
+                rows
+            }
+            None => {
+                let mut st = self.conn.prepare("SELECT tid, at, from_state, to_state, detail FROM events ORDER BY id DESC LIMIT ?1")?;
+                let rows = st.query_map(params![i64::from(last)], map)?.collect::<Result<Vec<_>, _>>()?;
+                rows
+            }
+        };
+        v.reverse();
         Ok(v)
     }
 
@@ -676,6 +703,23 @@ mod tests {
             Err(JournalError::IllegalTransition(..))
         ));
         assert!(matches!(j.lock(&t, 60, 3), Err(JournalError::StateMismatch { .. })));
+    }
+
+    #[test]
+    fn events_by_trip_or_most_recent() {
+        let mut j = Journal::open_in_memory().unwrap();
+        let (t1, u1, s, c) = ids(1);
+        let (t2, u2, _, _) = ids(2);
+        j.create(&t1, &u1, &s, &c, 1).unwrap();
+        j.create(&t2, &u2, &s, &c, 2).unwrap();
+        let tok = j.lock(&t1, 60, 3).unwrap();
+        j.note(&t1, tok, 4, "note").unwrap();
+        let e1 = j.events(Some(&t1), u32::MAX).unwrap();
+        assert_eq!(e1.iter().map(|e| e.at).collect::<Vec<_>>(), [1, 3, 4], "oldest first");
+        assert!(e1.iter().all(|e| e.tid == t1.as_str()));
+        let last = j.events(None, 2).unwrap();
+        assert_eq!(last.iter().map(|e| e.at).collect::<Vec<_>>(), [3, 4]);
+        assert_eq!(last[1].detail, "note");
     }
 
     #[test]
