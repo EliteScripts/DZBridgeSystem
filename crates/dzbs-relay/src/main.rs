@@ -1,6 +1,7 @@
 //! dzbs-relay: transfer coordinator (Raspberry Pi).
 
 mod admin;
+mod audit;
 mod backup;
 mod engine;
 mod ftp;
@@ -40,6 +41,9 @@ enum Cmd {
     Run,
     /// Lists the transfers in progress and the conflicts.
     List,
+    /// Read-only audit: residence and open trips of every known player against each map's
+    /// players.db. Writes nothing; exit code 1 if a discrepancy is found.
+    Audit,
     /// Resolves a conflicted transfer (checks the data before acting).
     Resolve {
         /// Transfer identifier (tid column of `list`).
@@ -48,8 +52,15 @@ enum Cmd {
         #[arg(long, conflicts_with = "keep_target")]
         keep_source: bool,
         /// The source row was archived and removed: the player keeps the target's character.
-        #[arg(long)]
+        #[arg(long, conflicts_with = "restore_source")]
         keep_target: bool,
+        /// The character is on no map: write the journal snapshot back to the source
+        /// (dry run without --write).
+        #[arg(long, conflicts_with = "keep_source")]
+        restore_source: bool,
+        /// With --restore-source: actually write (otherwise only check and report).
+        #[arg(long, requires = "restore_source")]
+        write: bool,
     },
     /// Drives a map's DayZ server: status | start | stop (same rule as in game:
     /// stop refused during a transfer touching the map).
@@ -213,12 +224,33 @@ fn main() -> anyhow::Result<()> {
             }
             Ok(())
         }
-        Cmd::Resolve { tid, keep_source, keep_target } => {
-            anyhow::ensure!(keep_source || keep_target, "specify --keep-source or --keep-target");
+        Cmd::Audit => {
+            let mut link = nodes(&config, &relay);
+            let maps: Vec<dzbs_core::MapId> = config.maps.keys().cloned().collect();
+            let rep = audit::run(&journal, &mut link, &maps)?;
+            for (t, found) in &rep.in_transit {
+                let found: Vec<String> = found.iter().map(ToString::to_string).collect();
+                println!("IN-TRANSIT {}  {}  {} -> {}  {:?}  on [{}]", t.uid, t.tid, t.source, t.target, t.state, found.join(", "));
+            }
+            for f in &rep.findings {
+                println!("{f}");
+            }
+            println!("{} players checked, {} in transit, {} discrepancies", rep.checked, rep.in_transit.len(), rep.findings.len());
+            anyhow::ensure!(rep.findings.is_empty(), "{} discrepancies: see above", rep.findings.len());
+            Ok(())
+        }
+        Cmd::Resolve { tid, keep_source, keep_target, restore_source, write } => {
+            anyhow::ensure!(keep_source || keep_target || restore_source, "specify --keep-source, --keep-target or --restore-source");
             let mut journal = journal;
             let tid = dzbs_core::Tid::new(&tid).map_err(|e| anyhow::anyhow!("tid: {e}"))?;
             let mut link = nodes(&config, &relay);
-            let msg = if keep_target { resolve::keep_target(&mut journal, &mut link, &tid, now()?)? } else { resolve::keep_source(&mut journal, &mut link, &tid, now()?)? };
+            let msg = if restore_source {
+                resolve::restore_source(&mut journal, &mut link, &config.maps.keys().cloned().collect::<Vec<_>>(), &tid, now()?, write)?
+            } else if keep_target {
+                resolve::keep_target(&mut journal, &mut link, &tid, now()?)?
+            } else {
+                resolve::keep_source(&mut journal, &mut link, &tid, now()?)?
+            };
             println!("{msg}");
             Ok(())
         }

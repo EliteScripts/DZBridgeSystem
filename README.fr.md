@@ -39,7 +39,7 @@ DZBridgeSystem a une seule règle : **jamais de perte ni de duplication d'invent
   2. l'original est retiré de la map de départ ;
   3. le joueur peut alors entrer.
 
-  En cas de doute, le voyage est annulé et le joueur reste où il était.
+  En cas de doute, le voyage est annulé et le joueur reste où il était. Si les données ne permettent pas de trancher sans risque, plus rien n'est écrit : le voyage passe en **conflit**, les verrous restent posés et l'admin tranche (voir [Régler un conflit](#régler-un-conflit)).
 - Les données des autres joueurs ne sont jamais touchées : seule la ligne du voyageur est lue et écrite, avec une vérification avant et après.
 
 ## Composants
@@ -188,6 +188,18 @@ dzbs-relay --config /etc/dzbs/config.toml list                 # voyages, confli
 
 Le journal est le seul moyen de restaurer un personnage pris en plein transfert. Réglez `backup_dir` (et `backup_rsync_dest` pour une copie hors du Pi) : `run` sauvegarde tout seul, `dzbs-relay … backup` à la demande, `list` indique l'âge de la dernière copie.
 
+### Régler un conflit
+
+`dzbs-relay … list` affiche les voyages en conflit et leur `tid`. Chaque option vérifie d'abord les données réelles et refuse si elles ne correspondent pas :
+
+| Situation | Commande | Effet |
+|---|---|---|
+| La map de départ contient encore exactement le personnage capturé | `resolve <tid> --keep-source` | Rien n'est écrit ; verrous levés, le joueur reste sur la map de départ |
+| La ligne de départ a été archivée puis supprimée, l'arrivée contient le personnage | `resolve <tid> --keep-target` | Résidence passée à l'arrivée ; verrous levés |
+| Le personnage n'est sur **aucune** map | `resolve <tid> --restore-source` (simulation), puis `--restore-source --write` | La sauvegarde du journal (ligne et fichiers de mods) est réécrite sur la map de départ, seulement la ligne du voyageur ; verrous levés |
+
+Relancer après une coupure est sans danger : chaque commande reconnaît le travail déjà fait.
+
 ### Mettre à jour
 
 Avec l'image du Pi : `dzbs update` (relay et scripts système ; paquets et noyau en reflashant). Installation manuelle : recompilez, lancez les tests, puis remplacez **ensemble** le ou les binaires du node, celui du relay et la configuration : un node ancien refuse une configuration plus récente. Après une modification du mod : empaqueter, signer, copier dans `Mods/` du Pi, puis `cluster update --write` (sync des mods, sync du jeu et redémarrage ; refusé pendant un voyage).
@@ -210,7 +222,7 @@ DZBridgeSystem sert d'abord à rendre les maps **cohérentes entre elles**. À t
 - [x] **Sauvegardes du journal** : copie cohérente à chaud, envoyée hors du Pi si voulu (`backup`).
 - [x] **Dashboard d'administration** : globe et commandes autorisées, sur 127.0.0.1 derrière un tunnel SSH (`web`).
 - [x] **Missile inter-maps** (facultatif, désactivé par défaut).
-- [ ] **Audit en lecture seule** : comparer la résidence de chaque joueur avec le `players.db` de chaque map, les verrous et les voyages en cours.
+- [x] **Audit en lecture seule** : résidence et voyage en cours de chaque joueur connu comparés au `players.db` de chaque map (`audit`, code retour 1 en cas d'écart). Fichiers de verrous pas encore comparés.
 - [ ] **Météo** par map, pilotée depuis le Pi.
 - [ ] **Ressources** (économie, butin) par map.
 - [ ] **Événements** par map.

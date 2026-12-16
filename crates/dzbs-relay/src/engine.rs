@@ -106,7 +106,7 @@ fn encode_name(f: &File) -> String {
     format!("{root}{}:{}", u8::from(f.soft), f.rel)
 }
 
-fn decode_files(files: &[(String, Vec<u8>)]) -> Result<Vec<File>, JournalError> {
+pub(crate) fn decode_files(files: &[(String, Vec<u8>)]) -> Result<Vec<File>, JournalError> {
     files
         .iter()
         .map(|(name, data)| {

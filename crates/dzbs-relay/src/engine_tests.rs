@@ -1045,6 +1045,234 @@ fn unrecorded_arrival_does_not_close() {
     assert!(!porte.exists());
 }
 
+/// Exactly one copy of the traveller across both maps, the other players byte-for-byte intact.
+fn one_copy_others_intact(w: &World, oc: &[(String, i64, Option<Vec<u8>>)], ol: &[(String, i64, Option<Vec<u8>>)]) {
+    let n = [&w.cher, &w.livo].iter().map(|d| rows(&d.join("storage_1")).iter().filter(|r| r.0 == UID).count()).sum::<usize>();
+    assert_eq!(n, 1, "the player exists exactly once");
+    assert_eq!(others(&w.cher.join("storage_1")), oc);
+    assert_eq!(others(&w.livo.join("storage_1")), ol);
+}
+
+#[test]
+fn node_crash_inside_inject_files_written_row_missing() {
+    // Inject writes the mod files then the row: crash in between. The target holds the files
+    // without the row, the source is intact; the resume must finish the trip without a duplicate.
+    let w = world("eng-coupure-inject");
+    let (oc, ol) = (others(&w.cher.join("storage_1")), others(&w.livo.join("storage_1")));
+    let mut e = engine(&w, None);
+    let tid = jusqu_a_capture(&w, &mut e);
+    std::fs::write(terje(&w.livo), b"skills").unwrap();
+    assert!(!has_uid(&w.livo.join("storage_1")));
+    e.tick(4).unwrap();
+    assert_eq!(state(&e, &tid), TransferState::Injected);
+    assert!(!has_uid(&w.cher.join("storage_1")));
+    assert!(!terje(&w.cher).exists());
+    assert_eq!(std::fs::read(terje(&w.livo)).unwrap(), b"skills");
+    one_copy_others_intact(&w, &oc, &ol);
+}
+
+#[test]
+fn crash_between_inject_and_source_deletion() {
+    // Inject complete (files + row on the target, gate closed), crash before DeleteSource:
+    // two rows, one of them unplayable. The resume deletes the source and opens the gate.
+    let w = world("eng-coupure-delete");
+    let (oc, ol) = (others(&w.cher.join("storage_1")), others(&w.livo.join("storage_1")));
+    let mut e = engine(&w, None);
+    let tid = jusqu_a_capture(&w, &mut e);
+    let snap = e.journal.snapshot(&tid).unwrap();
+    std::fs::write(terje(&w.livo), b"skills").unwrap();
+    Connection::open(w.livo.join("storage_1/players.db")).unwrap().execute("INSERT INTO Players (Alive, UID, Data) VALUES (1, ?1, ?2)", rusqlite::params![UID, snap.blob]).unwrap();
+    let porte = w.livo.join(format!("profile/dzbs/state/arrivals/{UID}.json"));
+    assert!(!porte.exists(), "gate still closed while both rows exist");
+    e.tick(4).unwrap();
+    assert_eq!(state(&e, &tid), TransferState::Injected);
+    assert!(porte.exists());
+    assert!(!terje(&w.cher).exists());
+    one_copy_others_intact(&w, &oc, &ol);
+}
+
+#[test]
+fn unreadable_arrival_ack_dropped_then_next_connection_closes() {
+    // The arrival ack is unreadable 3 times in a row: rejected. The transfer is not lost: it stays
+    // Injected with the locks and the arrival order kept, and the next connection (arrival replayed
+    // by the mod, new ack) closes it.
+    let w = world("eng-ack-illisible");
+    let (oc, ol) = (others(&w.cher.join("storage_1")), others(&w.livo.join("storage_1")));
+    let mut e = engine(&w, None);
+    let tid = jusqu_a_capture(&w, &mut e);
+    e.tick(4).unwrap();
+    assert_eq!(state(&e, &tid), TransferState::Injected);
+    let porte = w.livo.join(format!("profile/dzbs/state/arrivals/{UID}.json"));
+    save_position(&w.livo);
+    outbox(&w.livo, "arrived_1.json", "{\"uid\":");
+    for t in 5..12 {
+        e.tick(t).unwrap();
+    }
+    assert!(!w.livo.join("profile/dzbs/state/outbox/arrived_1.json").exists(), "unreadable ack rejected");
+    assert_eq!(state(&e, &tid), TransferState::Injected, "never closed without proof of arrival");
+    assert!(porte.exists(), "gate kept: the next connection replays the arrival");
+    assert!(w.livo.join(format!("profile/dzbs/state/locks/{UID}.json")).exists());
+    // Next connection: arrival replayed, new ack, then the mod's repeated Save().
+    arrive(&w.livo, &tid);
+    e.tick(12).unwrap();
+    save_position(&w.livo);
+    e.tick(13).unwrap();
+    assert_eq!(state(&e, &tid), TransferState::Completed);
+    assert!(!porte.exists());
+    one_copy_others_intact(&w, &oc, &ol);
+}
+
+/// Conflict "absent from both maps": the source row and its mod file vanished after the capture.
+fn absent_from_both(tag: &str) -> (World, Eng, Tid, MemLink) {
+    absent_from_both_in(world(tag))
+}
+
+fn absent_from_both_in(w: World) -> (World, Eng, Tid, MemLink) {
+    let mut e = engine(&w, None);
+    let tid = jusqu_a_capture(&w, &mut e);
+    Connection::open(w.cher.join("storage_1/players.db")).unwrap().execute("DELETE FROM Players WHERE UID = ?1", [UID]).unwrap();
+    std::fs::remove_file(terje(&w.cher)).unwrap();
+    e.tick(4).unwrap();
+    let t = e.journal.get(&tid).unwrap();
+    assert_eq!((t.state, t.fail_reason), (TransferState::Failed, Some(FailReason::Conflict)));
+    let h = Handler { config: w.config.clone(), busy: Duration::from_millis(50), settle: Duration::from_millis(5) };
+    let link = MemLink { h, chaos: None, down: Switch::default(), facts: w.facts.clone() };
+    (w, e, tid, link)
+}
+
+#[test]
+fn absent_from_both_restored_from_the_snapshot() {
+    let (w, mut e, tid, mut link) = absent_from_both("restore");
+    let (oc, ol) = (others(&w.cher.join("storage_1")), others(&w.livo.join("storage_1")));
+    let snap = e.journal.snapshot(&tid).unwrap();
+    // Dry run: checks only.
+    let msg = crate::resolve::restore_source(&mut e.journal, &mut link, &all_maps(&w), &tid, 20, false).unwrap();
+    assert!(msg.starts_with("dry run"), "{msg}");
+    assert!(!has_uid(&w.cher.join("storage_1")) && !terje(&w.cher).exists());
+    assert_eq!(e.journal.get(&tid).unwrap().fail_reason, Some(FailReason::Conflict));
+    // Write: row and mod file back on the source, locks released, residence unchanged.
+    crate::resolve::restore_source(&mut e.journal, &mut link, &all_maps(&w), &tid, 21, true).unwrap();
+    assert_eq!(row_data(&w.cher), Some(snap.blob.clone()));
+    assert_eq!(std::fs::read(terje(&w.cher)).unwrap(), b"skills");
+    assert!(!has_uid(&w.livo.join("storage_1")));
+    assert!(!w.cher.join(format!("profile/dzbs/state/locks/{UID}.json")).exists());
+    assert!(!w.livo.join(format!("profile/dzbs/state/locks/{UID}.json")).exists());
+    let t = e.journal.get(&tid).unwrap();
+    assert_eq!((t.fail_reason, t.lock_token), (Some(FailReason::RolledBack), None));
+    assert_ne!(e.journal.home(&t.uid).unwrap().and_then(|h| h.map), Some(t.target.clone()));
+    assert_eq!(others(&w.cher.join("storage_1")), oc);
+    assert_eq!(others(&w.livo.join("storage_1")), ol);
+    // Rerun: refused, nothing rewritten.
+    assert!(crate::resolve::restore_source(&mut e.journal, &mut link, &all_maps(&w), &tid, 22, true).is_err());
+    e.tick(23).unwrap();
+    assert_eq!(row_data(&w.cher), Some(snap.blob));
+}
+
+#[test]
+fn restore_refused_when_a_mandatory_file_differs() {
+    let (w, mut e, tid, mut link) = absent_from_both("restore-fichier");
+    std::fs::write(terje(&w.cher), b"autre contenu").unwrap();
+    assert!(crate::resolve::restore_source(&mut e.journal, &mut link, &all_maps(&w), &tid, 20, true).is_err());
+    assert!(!has_uid(&w.cher.join("storage_1")), "no row written when a file conflicts");
+    assert_eq!(std::fs::read(terje(&w.cher)).unwrap(), b"autre contenu");
+    let t = e.journal.get(&tid).unwrap();
+    assert_eq!(t.fail_reason, Some(FailReason::Conflict));
+    assert!(t.lock_token.is_some(), "locks kept");
+}
+
+#[test]
+fn restore_refused_when_a_third_map_holds_the_player() {
+    let sak = tmpdir("restore-sakhal");
+    std::fs::create_dir_all(sak.join("storage_1")).unwrap();
+    std::fs::create_dir_all(sak.join("profile/dzbs/state/outbox")).unwrap();
+    make_db(&sak.join("storage_1"), &[("frank=", true, b"F"), (UID, true, b"AUTRE PERSO"), ("gina=", true, b"G")]);
+    let extra = format!(
+        "\n[maps.sakhal]\nmission_dir = \"{s}/mission\"\nstorage_dir = \"{s}/storage_1\"\nprofile_dir = \"{s}/profile\"\naddress = \"127.0.0.1\"\nport = 2502\n\n[[gates]]\nid = \"c_to_s\"\nmap = \"chernarus\"\nlinks_to = \"sakhal\"\nposition = [7.0, 8.0, 9.0]\n\n[[gates]]\nid = \"s_to_c\"\nmap = \"sakhal\"\nlinks_to = \"chernarus\"\nposition = [1.0, 1.0, 1.0]\n",
+        s = sak.display()
+    );
+    let (w, mut e, tid, mut link) = absent_from_both_in(world_on("restore-trois", false, &extra));
+    let r = crate::resolve::restore_source(&mut e.journal, &mut link, &all_maps(&w), &tid, 20, true);
+    assert!(matches!(&r, Err(crate::resolve::ResolveError::Refused(m)) if m.contains("sakhal")), "{r:?}");
+    assert!(!has_uid(&w.cher.join("storage_1")));
+    assert_eq!(e.journal.get(&tid).unwrap().fail_reason, Some(FailReason::Conflict));
+}
+
+#[test]
+fn restore_refused_when_a_map_holds_the_player() {
+    let (w, mut e, tid, mut link) = absent_from_both("restore-refus");
+    // A new character appeared on the target in the meantime: nothing is written.
+    Connection::open(w.livo.join("storage_1/players.db")).unwrap().execute("INSERT INTO Players (Alive, UID, Data) VALUES (1, ?1, X'4E4555')", [UID]).unwrap();
+    let before = (rows(&w.cher.join("storage_1")), rows(&w.livo.join("storage_1")));
+    for write in [false, true] {
+        let r = crate::resolve::restore_source(&mut e.journal, &mut link, &all_maps(&w), &tid, 20, write);
+        assert!(matches!(r, Err(crate::resolve::ResolveError::Refused(_))), "{r:?}");
+    }
+    assert_eq!((rows(&w.cher.join("storage_1")), rows(&w.livo.join("storage_1"))), before);
+    assert_eq!(e.journal.get(&tid).unwrap().fail_reason, Some(FailReason::Conflict));
+}
+
+#[test]
+fn restore_after_lost_write_reply_completes() {
+    // The row is back on the source (lost reply, or restored by hand) but its mod file is missing:
+    // the rerun writes the file back before closing.
+    let (w, mut e, tid, mut link) = absent_from_both("restore-reprise");
+    let snap = e.journal.snapshot(&tid).unwrap();
+    Connection::open(w.cher.join("storage_1/players.db")).unwrap().execute("INSERT INTO Players (Alive, UID, Data) VALUES (1, ?1, ?2)", rusqlite::params![UID, snap.blob]).unwrap();
+    let msg = crate::resolve::restore_source(&mut e.journal, &mut link, &all_maps(&w), &tid, 20, true).unwrap();
+    assert!(msg.starts_with("restored"), "{msg}");
+    assert_eq!(rows(&w.cher.join("storage_1")).iter().filter(|r| r.0 == UID).count(), 1);
+    assert_eq!(std::fs::read(terje(&w.cher)).unwrap(), b"skills", "missing mod file written back");
+    assert_eq!(e.journal.get(&tid).unwrap().lock_token, None);
+}
+
+fn direct_link(w: &World) -> (MemLink, Switch) {
+    let h = Handler { config: w.config.clone(), busy: Duration::from_millis(50), settle: Duration::from_millis(5) };
+    let down = Switch::default();
+    (MemLink { h, chaos: None, down: down.clone(), facts: w.facts.clone() }, down)
+}
+
+#[test]
+fn audit_reports_discrepancies_and_writes_nothing() {
+    let w = world("audit");
+    let mut e = engine(&w, None);
+    let tid = scenario(&w, &mut e, 4);
+    assert_eq!(state(&e, &tid), TransferState::Completed);
+    let maps: Vec<MapId> = w.config.maps.keys().cloned().collect();
+    let (mut link, down) = direct_link(&w);
+    // After a clean trip: residence on Livonia, character on Livonia only.
+    let rep = crate::audit::run(&e.journal, &mut link, &maps).unwrap();
+    assert_eq!((rep.checked, rep.findings.len(), rep.in_transit.len()), (1, 0, 0));
+    // A copy reappears on Chernarus (restored by hand): duplicate reported, nothing written.
+    Connection::open(w.cher.join("storage_1/players.db")).unwrap().execute("INSERT INTO Players (Alive, UID, Data) VALUES (1, ?1, X'41')", [UID]).unwrap();
+    let before = (rows(&w.cher.join("storage_1")), rows(&w.livo.join("storage_1")));
+    let rep = crate::audit::run(&e.journal, &mut link, &maps).unwrap();
+    assert!(matches!(rep.findings.as_slice(), [crate::audit::Finding::Duplicate { maps, .. }] if maps.len() == 2), "{:?}", rep.findings);
+    assert_eq!((rows(&w.cher.join("storage_1")), rows(&w.livo.join("storage_1"))), before);
+    // An unreachable map stops the audit: never reported as "absent".
+    down.set(true);
+    assert!(crate::audit::run(&e.journal, &mut link, &maps).is_err());
+}
+
+#[test]
+fn audit_lists_open_trips_without_judging_them() {
+    let w = world("audit-transit");
+    let mut e = engine(&w, None);
+    let tid = jusqu_a_capture(&w, &mut e);
+    let maps: Vec<MapId> = w.config.maps.keys().cloned().collect();
+    let (mut link, _) = direct_link(&w);
+    let rep = crate::audit::run(&e.journal, &mut link, &maps).unwrap();
+    assert!(rep.findings.is_empty(), "{:?}", rep.findings);
+    assert!(matches!(rep.in_transit.as_slice(), [(t, found)] if t.tid == tid && found.len() == 1));
+}
+
+fn all_maps(w: &World) -> Vec<MapId> {
+    w.config.maps.keys().cloned().collect()
+}
+
+fn row_data(map_dir: &Path) -> Option<Vec<u8>> {
+    rows(&map_dir.join("storage_1")).into_iter().find(|r| r.0 == UID).and_then(|r| r.2)
+}
+
 #[test]
 fn relay_restarted_after_arrival_ack_still_closes() {
     // The fingerprint reference is lost on restart; the mod's repeated Save() calls are enough.

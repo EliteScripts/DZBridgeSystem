@@ -248,6 +248,13 @@ impl Journal {
         Ok(())
     }
 
+    /// Every known residence (audit).
+    pub fn homes(&self) -> Result<Vec<Home>, JournalError> {
+        let mut st = self.conn.prepare("SELECT uid, map, rev, published_rev FROM homes ORDER BY uid")?;
+        let rows = st.query_map([], home_raw)?.collect::<Result<Vec<_>, _>>()?;
+        rows.into_iter().map(decode_home).collect()
+    }
+
     /// Residences whose markers are to be (re)published.
     pub fn unpublished_homes(&self) -> Result<Vec<Home>, JournalError> {
         let mut st = self.conn.prepare(

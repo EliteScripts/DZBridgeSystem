@@ -39,7 +39,7 @@ DZBridgeSystem has one rule: **never lose or duplicate an inventory**.
   2. the original is removed from the departure map;
   3. only then can the player enter.
 
-  When in doubt, the trip is cancelled and the player stays where they were.
+  When in doubt, the trip is cancelled and the player stays where they were. If the data does not allow a safe automatic decision, nothing more is written: the trip is put in **conflict**, the locks stay in place and the admin settles it (see [Settling a conflict](#settling-a-conflict)).
 - Other players' data is never touched: only the traveller's row is read and written, with a check before and after.
 
 ## Components
@@ -188,6 +188,18 @@ dzbs-relay --config /etc/dzbs/config.toml list                 # trips, conflict
 
 The journal is the only way to restore a character caught mid-transfer. Set `backup_dir` (and `backup_rsync_dest` for a copy off the Pi): `run` backs up by itself, `dzbs-relay … backup` on demand, `list` reports the age of the last copy.
 
+### Settling a conflict
+
+`dzbs-relay … list` shows the trips in conflict and their `tid`. Each option checks the real data first and refuses when it does not match:
+
+| Situation | Command | Effect |
+|---|---|---|
+| The departure map still holds exactly the captured character | `resolve <tid> --keep-source` | Nothing written; locks released, the player stays on the departure map |
+| The departure row was archived and removed, the destination holds the character | `resolve <tid> --keep-target` | Residence moved to the destination; locks released |
+| The character is on **no** map | `resolve <tid> --restore-source` (dry run), then `--restore-source --write` | The journal snapshot (row and mod files) is written back to the departure map, the traveller's row only; locks released |
+
+A rerun after an interruption is safe: each command recognises work already done.
+
 ### Updating
 
 With the Pi image: `dzbs update` (relay and system scripts; packages and kernel by reflashing). Manual installation: rebuild, run the tests, then replace the node binary(ies), the relay binary and the configuration **together**: an old node rejects a newer configuration. After a mod change: pack, sign, copy to the Pi's `Mods/`, then `cluster update --write` (mods sync, game sync and restart; refused while a trip is in progress).
@@ -210,7 +222,7 @@ DZBridgeSystem first makes maps **consistent with each other**. In time it will 
 - [x] **Journal backups**: consistent hot copy, optionally sent off the Pi (`backup`).
 - [x] **Admin dashboard**: globe and whitelisted commands, on 127.0.0.1 behind an SSH tunnel (`web`).
 - [x] **Inter-map missile** (optional, off by default).
-- [ ] **Read-only audit**: compare each player's residence with every map's `players.db`, locks and open trips.
+- [x] **Read-only audit**: each known player's residence and open trip against every map's `players.db` (`audit`, exit code 1 on a discrepancy). Lock files not compared yet.
 - [ ] **Weather** per map, driven from the Pi.
 - [ ] **Resources** (economy, loot) per map.
 - [ ] **Events** per map.
