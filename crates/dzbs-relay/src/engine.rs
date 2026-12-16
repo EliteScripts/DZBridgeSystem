@@ -601,7 +601,7 @@ impl<L: NodeLink> Engine<L> {
             Call::Ok(Reply::Captured { capture }) => {
                 let snap = Snapshot { blob: capture.row.data.clone(), files: capture.files.iter().map(|f| (encode_name(f), f.data.clone())).collect() };
                 if !capture.row.alive {
-                    return self.conflict(t, now, "capture d'un perso mort");
+                    return self.conflict(t, now, "capture of a dead character");
                 }
                 self.journal.capture(&t.tid, token, &snap, now)?;
                 info!(tid = %t.tid, bytes = snap.blob.len(), files = snap.files.len(), "character captured");
@@ -718,6 +718,9 @@ impl<L: NodeLink> Engine<L> {
                 Call::Ok(Reply::Done { soft_skipped, .. }) => {
                     if !soft_skipped.is_empty() {
                         warn!(tid = %t.tid, ?soft_skipped, "index files not installed (taken by another player)");
+                        // Kept in the history: a log line alone is lost with the log rotation.
+                        let what = if i == 0 { "not installed on the target" } else { "left on the source" };
+                        self.journal.note(&t.tid, token, now, &format!("soft files {what} (conflict): {}", soft_skipped.join(", ")))?;
                     }
                 }
                 Call::Ok(_) | Call::Retry(_) => return Ok(()),

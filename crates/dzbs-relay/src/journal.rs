@@ -98,10 +98,25 @@ impl Journal {
     }
 
     fn init(conn: Connection) -> Result<Self, JournalError> {
-        conn.pragma_update(None, "journal_mode", "WAL")?;
+        conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        // Switching a fresh database to WAL takes an exclusive lock and SQLite answers BUSY at
+        // once, without the busy handler, when another process opens it at the same time (relay
+        // and dashboard at first boot): retry for up to 5 s. WAL then persists in the file.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        loop {
+            match conn.pragma_update(None, "journal_mode", "WAL") {
+                Ok(()) => break,
+                Err(rusqlite::Error::SqliteFailure(e, _))
+                    if matches!(e.code, rusqlite::ErrorCode::DatabaseBusy | rusqlite::ErrorCode::DatabaseLocked)
+                        && std::time::Instant::now() < deadline =>
+                {
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+                Err(e) => return Err(e.into()),
+            }
+        }
         conn.pragma_update(None, "synchronous", "FULL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
-        conn.busy_timeout(std::time::Duration::from_secs(5))?;
         let mut j = Journal { conn };
         j.migrate()?;
         Ok(j)
@@ -115,6 +130,12 @@ impl Journal {
         }
         for (version, sql) in MIGRATIONS.iter().filter(|m| m.0 > current) {
             let tx = self.conn.transaction_with_behavior(TransactionBehavior::Exclusive)?;
+            // Read again under the exclusive lock: another process opening the same journal may
+            // have applied this step since the read above.
+            let now: u32 = tx.pragma_query_value(None, "user_version", |r| r.get(0))?;
+            if now >= *version {
+                continue; // tx dropped: rollback of an empty transaction
+            }
             tx.execute_batch(sql)?;
             tx.pragma_update(None, "user_version", version)?;
             tx.commit()?;
@@ -336,6 +357,17 @@ impl Journal {
         Ok(())
     }
 
+    /// Annotation without state change (e.g. soft files skipped): appended to the history,
+    /// token checked so that a superseded transfer cannot write in it.
+    pub fn note(&mut self, tid: &Tid, token: u64, now: i64, detail: &str) -> Result<(), JournalError> {
+        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let cur = current_state(&tx, tid)?;
+        check_token(&tx, tid, token)?;
+        insert_event(&tx, tid, Some(cur), cur, now, detail)?;
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Move to failure. A conflict keeps its token (lock held); otherwise the lock is released.
     pub fn fail(&mut self, tid: &Tid, reason: FailReason, now: i64, detail: &str) -> Result<(), JournalError> {
         let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -381,6 +413,13 @@ impl Journal {
             params![tid.as_str()],
         )?;
         Ok(())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn event_details(&self, tid: &Tid) -> Result<Vec<String>, JournalError> {
+        let mut st = self.conn.prepare("SELECT detail FROM events WHERE tid = ?1 ORDER BY id")?;
+        let v = st.query_map(params![tid.as_str()], |r| r.get(0))?.collect::<Result<Vec<String>, _>>()?;
+        Ok(v)
     }
 
     #[cfg(test)]
@@ -476,6 +515,35 @@ fn insert_event(tx: &rusqlite::Transaction<'_>, tid: &Tid, from: Option<Transfer
 mod tests {
     use super::*;
     use TransferState::*;
+
+    /// First boot: relay and dashboard open the same fresh journal at the same time. Every opener
+    /// must succeed (WAL switch and migrations serialised by the busy handler), and the schema is
+    /// migrated once.
+    #[test]
+    fn concurrent_open_of_a_fresh_journal() {
+        for round in 0..20 {
+            let dir = dzbs_node::playersdb::tests::tmpdir(&format!("journal-concurrent-{round}"));
+            let path = dir.join("journal.db");
+            let barrier = std::sync::Arc::new(std::sync::Barrier::new(4));
+            let handles: Vec<_> = (0..4)
+                .map(|_| {
+                    let (p, b) = (path.clone(), barrier.clone());
+                    std::thread::spawn(move || {
+                        b.wait();
+                        Journal::open(&p).map(|_| ()).map_err(|e| e.to_string())
+                    })
+                })
+                .collect();
+            for h in handles {
+                assert_eq!(h.join().unwrap(), Ok(()), "round {round}");
+            }
+            let j = Journal::open(&path).unwrap();
+            let v: u32 = j.conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+            assert_eq!(v as usize, MIGRATIONS.len());
+            let mode: String = j.conn.query_row("PRAGMA journal_mode", [], |r| r.get(0)).unwrap();
+            assert_eq!(mode, "wal");
+        }
+    }
 
     fn ids(n: u8) -> (Tid, Uid, MapId, MapId) {
         (
@@ -601,6 +669,20 @@ mod tests {
             Err(JournalError::IllegalTransition(..))
         ));
         assert!(matches!(j.lock(&t, 60, 3), Err(JournalError::StateMismatch { .. })));
+    }
+
+    #[test]
+    fn note_appends_without_changing_state_and_checks_token() {
+        let mut j = Journal::open_in_memory().unwrap();
+        let (t, u, s, c) = ids(1);
+        j.create(&t, &u, &s, &c, 1).unwrap();
+        let tok = j.lock(&t, 60, 2).unwrap();
+        let before = j.event_count(&t).unwrap();
+        j.note(&t, tok, 3, "soft files not installed on the target (conflict): a.json").unwrap();
+        assert_eq!(j.event_count(&t).unwrap(), before + 1);
+        assert_eq!(j.get(&t).unwrap().state, Locked);
+        assert!(matches!(j.note(&t, tok + 1, 4, "x"), Err(JournalError::StaleToken)));
+        assert_eq!(j.event_count(&t).unwrap(), before + 1);
     }
 
     #[test]

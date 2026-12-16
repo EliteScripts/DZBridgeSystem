@@ -68,15 +68,15 @@ struct World {
 }
 
 fn world(tag: &str) -> World {
-    world_on(tag, false)
+    world_on(tag, false, "")
 }
 
 /// Chernarus on PC "pca", Livonia on PC "pcb".
 fn world_multi(tag: &str) -> World {
-    world_on(tag, true)
+    world_on(tag, true, "")
 }
 
-fn world_on(tag: &str, multi: bool) -> World {
+fn world_on(tag: &str, multi: bool, extra: &str) -> World {
     let base = tmpdir(tag);
     let (cher, livo) = (base.join("cher"), base.join("livo"));
     for d in [&cher, &livo] {
@@ -136,7 +136,7 @@ position = [4.0, 5.0, 6.0]
     } else {
         toml
     };
-    let config = Config::parse(&toml).unwrap();
+    let config = Config::parse(&(toml + extra)).unwrap();
     World { facts: FakeFacts::conformes(&config), journal: base.join("journal.db"), config, cher, livo }
 }
 
@@ -257,6 +257,24 @@ fn nominal_transfer_end_to_end() {
     assert!(!w.livo.join(format!("profile/dzbs/state/locks/{UID}.json")).exists());
     assert!(w.livo.join(format!("terje_storage/profiles/{UID}.dat")).exists());
     assert!(std::fs::read_dir(w.cher.join("profile/dzbs/state/outbox")).unwrap().next().is_none(), "outbox acknowledged");
+}
+
+#[test]
+fn soft_file_conflict_kept_in_the_history() {
+    let soft = "\n[[player_files]]\nroot = \"profile\"\npath = \"Hardline/{uid}.json\"\nsoft = true\n";
+    let w = world_on("eng-soft", false, soft);
+    let rel = format!("profile/Hardline/{UID}.json");
+    for (d, data) in [(&w.cher, &b"rep source"[..]), (&w.livo, &b"rep cible"[..])] {
+        std::fs::create_dir_all(d.join("profile/Hardline")).unwrap();
+        std::fs::write(d.join(&rel), data).unwrap();
+    }
+    let mut e = engine(&w, None);
+    let tid = scenario(&w, &mut e, 4);
+    // Soft conflict: non-blocking, the target file is never overwritten.
+    assert_eq!(state(&e, &tid), TransferState::Completed);
+    assert_eq!(std::fs::read(w.livo.join(&rel)).unwrap(), b"rep cible");
+    let notes: Vec<String> = e.journal.event_details(&tid).unwrap().into_iter().filter(|d| d.starts_with("soft files")).collect();
+    assert_eq!(notes, vec![format!("soft files not installed on the target (conflict): Hardline/{UID}.json")]);
 }
 
 #[test]
