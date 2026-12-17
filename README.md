@@ -208,9 +208,9 @@ With the Pi image: `dzbs update` (relay and system scripts; packages and kernel 
 
 `dzbs-relay … web` listens on `127.0.0.1:8080` of the Pi only. Reach it through an SSH tunnel: `ssh -L 8080:127.0.0.1:8080 user@pi`, then open http://localhost:8080.
 
-## Roadmap
+## Scope
 
-DZBridgeSystem first makes maps **consistent with each other**. In time it will centralise the administration of the whole cluster on the Pi:
+DZBridgeSystem first makes maps **consistent with each other**. It also centralises the administration of the whole cluster on the Pi. The project is complete for this scope:
 
 - [x] **Travel between maps**: character, stats and gear, with a positioned arrival.
 - [x] **Player journey**: WORLDS tab, map choice, single travel screen.
@@ -223,10 +223,7 @@ DZBridgeSystem first makes maps **consistent with each other**. In time it will 
 - [x] **Admin dashboard**: globe and whitelisted commands, on 127.0.0.1 behind an SSH tunnel (`web`).
 - [x] **Inter-map missile** (optional, off by default).
 - [x] **Read-only audit**: each known player's residence and open trip against every map's `players.db` (`audit`, exit code 1 on a discrepancy). Lock files not compared yet.
-- [ ] **Weather** per map, driven from the Pi.
-- [ ] **Resources** (economy, loot) per map.
-- [ ] **Events** per map.
-- [ ] **Zombie hordes** per map.
+Out of scope (ideas, not planned): weather, resources (economy, loot), events and zombie hordes driven per map from the Pi; lock-file comparison in `audit`.
 
 ## Language
 

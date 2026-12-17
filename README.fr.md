@@ -208,9 +208,9 @@ Avec l'image du Pi : `dzbs update` (relay et scripts système ; paquets et noyau
 
 `dzbs-relay … web` n'écoute que sur `127.0.0.1:8080` du Pi. Accès par tunnel SSH : `ssh -L 8080:127.0.0.1:8080 utilisateur@pi`, puis http://localhost:8080.
 
-## Feuille de route
+## Périmètre
 
-DZBridgeSystem sert d'abord à rendre les maps **cohérentes entre elles**. À terme, il centralisera sur le Pi l'administration de tout le cluster :
+DZBridgeSystem sert d'abord à rendre les maps **cohérentes entre elles**. Il centralise aussi sur le Pi l'administration de tout le cluster. Le projet est complet pour ce périmètre :
 
 - [x] **Voyage entre maps** : personnage, stats et équipement, avec arrivée positionnée.
 - [x] **Parcours joueur** : onglet MONDES, choix de la map, écran de voyage unique.
@@ -223,10 +223,7 @@ DZBridgeSystem sert d'abord à rendre les maps **cohérentes entre elles**. À t
 - [x] **Dashboard d'administration** : globe et commandes autorisées, sur 127.0.0.1 derrière un tunnel SSH (`web`).
 - [x] **Missile inter-maps** (facultatif, désactivé par défaut).
 - [x] **Audit en lecture seule** : résidence et voyage en cours de chaque joueur connu comparés au `players.db` de chaque map (`audit`, code retour 1 en cas d'écart). Fichiers de verrous pas encore comparés.
-- [ ] **Météo** par map, pilotée depuis le Pi.
-- [ ] **Ressources** (économie, butin) par map.
-- [ ] **Événements** par map.
-- [ ] **Hordes de zombies** par map.
+Hors périmètre (idées, non prévues) : météo, ressources (économie, butin), événements et hordes de zombies pilotés par map depuis le Pi ; comparaison des fichiers de verrous dans `audit`.
 
 ## Licence
 
