@@ -69,6 +69,8 @@ pub struct Engine<L: NodeLink> {
     occupancy: HashMap<dzbs_core::GateId, (u32, i64)>,
         /// Opposite maps whose occupancy publication fails: (since, last attempt).
     occ_fail: HashMap<dzbs_core::MapId, (i64, i64)>,
+        /// The last outbox read failed: warn once, then once again on recovery.
+    poll_down: bool,
 }
 
 /// Beyond this, an unpublishable occupancy is dropped (acknowledged): it is stale anyway.
@@ -161,7 +163,7 @@ const ABSENT_FINGERPRINT: &str = "absent";
 
 impl<L: NodeLink> Engine<L> {
     pub fn new(journal: Journal, config: Config, link: L, new_tid: Box<dyn FnMut() -> std::io::Result<Tid>>) -> Self {
-        Engine { journal, config, link, new_tid, unreadable: HashMap::new(), arrival_seen: HashMap::new(), occupancy: HashMap::new(), occ_fail: HashMap::new() }
+        Engine { journal, config, link, new_tid, unreadable: HashMap::new(), arrival_seen: HashMap::new(), occupancy: HashMap::new(), occ_fail: HashMap::new(), poll_down: false }
     }
 
     fn ttl(&self) -> u64 {
@@ -195,13 +197,20 @@ impl<L: NodeLink> Engine<L> {
 
     fn poll(&mut self, now: i64) -> Result<(), EngineError> {
         let entries = match self.call(None, None, Op::Poll) {
-            Call::Ok(Reply::Outbox { entries }) => entries,
+            Call::Ok(Reply::Outbox { entries }) => {
+                if std::mem::take(&mut self.poll_down) {
+                    info!("outboxes readable again");
+                }
+                entries
+            }
             Call::Ok(other) => {
                 warn!(?other, "unexpected reply to Poll");
                 return Ok(());
             }
             Call::Retry(d) | Call::Fail(_, d) => {
-                warn!(detail = %d, "lecture des outbox impossible");
+                if !std::mem::replace(&mut self.poll_down, true) {
+                    warn!(detail = %d, "cannot read the outboxes (logged once until they are readable again)");
+                }
                 return Ok(());
             }
         };

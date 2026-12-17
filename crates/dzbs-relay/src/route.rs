@@ -11,17 +11,20 @@
 use crate::link::{LinkError, NodeLink};
 use dzbs_core::protocol::{Op, Reply};
 use dzbs_core::{MapId, Tid};
-use std::collections::BTreeMap;
-use tracing::warn;
+use std::collections::{BTreeMap, BTreeSet};
+use tracing::{info, warn};
 
 pub struct Router<L: NodeLink + Send> {
     links: BTreeMap<String, L>,
     map_host: BTreeMap<MapId, String>,
+    /// Hosts whose last Poll failed: logged once when they go down and once when they return,
+    /// not at every tick (a PC asleep for 2 h used to write ~14,000 identical lines).
+    down: BTreeSet<String>,
 }
 
 impl<L: NodeLink + Send> Router<L> {
     pub fn new(links: BTreeMap<String, L>, map_host: BTreeMap<MapId, String>) -> Self {
-        Router { links, map_host }
+        Router { links, map_host, down: BTreeSet::new() }
     }
 
     fn host(&self, map: &MapId) -> Result<String, LinkError> {
@@ -162,11 +165,16 @@ impl<L: NodeLink + Send> NodeLink for Router<L> {
                     match res {
                         Ok(Reply::Outbox { entries: e }) => {
                             reached += 1;
+                            if self.down.remove(&h) {
+                                info!(host = %h, "host reachable again");
+                            }
                             entries.extend(e);
                         }
                         Ok(other) => warn!(host = %h, ?other, "unexpected reply to Poll"),
                         Err(e) => {
-                            warn!(host = %h, err = %e, "host unreachable: its maps will wait");
+                            if self.down.insert(h.clone()) {
+                                warn!(host = %h, err = %e, "host unreachable: its maps will wait");
+                            }
                             last_err = Some(e);
                         }
                     }
@@ -239,6 +247,21 @@ mod tests {
         assert_eq!(r.links["b"].seen, vec![Op::Lock { uid: uid.clone(), maps: vec![mid("livonia")] }]);
         let Reply::Probe { rows } = r.call(None, None, Op::Probe { uid, maps: vec![mid("livonia"), mid("chernarus"), mid("sakhal")] }).unwrap() else { panic!() };
         assert_eq!(rows.iter().map(|x| x.map.clone()).collect::<Vec<_>>(), vec![mid("livonia"), mid("chernarus"), mid("sakhal")]);
+    }
+
+    #[test]
+    fn unreachable_host_tracked_until_it_answers() {
+        let mut r = router(true);
+        for _ in 0..3 {
+            // The other host still answers: Poll succeeds with its entries.
+            assert!(matches!(r.call(None, None, Op::Poll), Ok(Reply::Outbox { .. })));
+            assert_eq!(r.down, BTreeSet::from(["b".to_owned()]));
+        }
+        if let Some(l) = r.links.get_mut("b") {
+            l.down = false;
+        }
+        assert!(matches!(r.call(None, None, Op::Poll), Ok(Reply::Outbox { .. })));
+        assert!(r.down.is_empty());
     }
 
     #[test]
