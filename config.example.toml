@@ -36,7 +36,7 @@ node_command = ["ssh", "-i", "/etc/dzbs/node_key", "dzbs@SERVER_HOST"]
 # sent back automatically by the client mod.
 # Optional: name identical for all servers, written into the `hostname` line of each
 # map's `server_cfg` by `dzbs-node generate`, and cluster name shown in the mod's
-# "WORLDS" menu (written by mod/pack_mod.py), with its description.
+# "WORLDS" menu (written into the mod's config.cpp when you pack it), with its description.
 # `root`: each map is a standard DayZ installation in {root}/<id>/ (DayZServer, keys/,
 # mpmissions/, serverDZ.cfg…); only `profiles/` is added. Paths, address (127.0.0.1) and
 # server command (map port, `-mod=`) are derived from it; what the map writes wins.
@@ -87,7 +87,7 @@ reload_secs = 300         # next missile on the site; range [30, 86400]
 # NB: TimeLogin applies to EVERY connection to the map, players not in transfer included.
 # (`respawnTime` in serverDZ.cfg has nothing to do with it: it is the delay after a death.)
 # Client mod: addresses (IP or host name, WITHOUT port) offered in the "WORLDS" menu.
-# Written into the mod's config.cpp by `python3 -I mod/pack_mod.py <config> <mod> <output.pbo>`.
+# Written into the mod's config.cpp when you pack the mod.
 # The player can add their own; the maps' cards come from the DayZ browser filtered on the IP.
 [client]
 ips = []
