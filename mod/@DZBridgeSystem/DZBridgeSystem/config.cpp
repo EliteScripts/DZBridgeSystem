@@ -32,8 +32,8 @@ class CfgMods
 };
 
 // "WORLDS" menu: addresses (IP or name, without port) offered to the player, name and description
-// of the cluster. Empty in the sources: mod/pack_mod.py writes `[client] ips`,
-// `[cluster] hostname` and `[cluster] description` from the Pi's config.
+// of the cluster. Empty in the sources: the packing step fills `[client] ips`,
+// `[cluster] hostname` and `[cluster] description` from the cluster's config.
 class CfgDZBridgeSystem
 {
     ips[] = {};
