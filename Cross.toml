@@ -1,7 +1,0 @@
-# cross images pinned by digest (rule: pinned versions).
-# To update: docker pull <image>:main, then copy its RepoDigest here.
-[target.aarch64-unknown-linux-musl]
-image = "ghcr.io/cross-rs/aarch64-unknown-linux-musl@sha256:d13adff9738381d34cab05ef7b68fc25515471745c31972577d8a996f5cd42f0"
-
-[target.x86_64-unknown-linux-musl]
-image = "ghcr.io/cross-rs/x86_64-unknown-linux-musl@sha256:5a6b112c159e123735aacde8e5f23b4d369adbb824f778b6c7539e5800e9da71"

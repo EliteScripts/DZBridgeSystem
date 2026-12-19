@@ -78,26 +78,24 @@ Each [release](https://github.com/EliteScripts/DZBridgeSystem/releases) ships `d
 
 Verify a download: `sha256sum -c SHA256SUMS`; the signature of `SHA256SUMS` is checked by `dzbs update` itself. The image is tested in QEMU (Raspberry Pi 3 model); report any problem on real hardware in the issues.
 
-The steps below are for a manual installation (any Linux, or building from source).
+The steps below are for a manual installation, using the binaries in `bin/`.
 
 ### Prerequisites
 
 | Where | What |
 |---|---|
-| Build machine | Rust ≥ 1.80 (`rustup`), Python ≥ 3.11 (mod packing). For the Pi binary: [`cross`](https://github.com/cross-rs/cross) and Docker. |
 | Raspberry Pi (relay) | 64-bit Linux (aarch64), `ssh` and `rsync` clients; `curl` only for rented FTP hosting. |
-| Game machine(s) | Linux, one standard DayZ server install per map, an SSH server, `rsync`. |
+| Game machine(s) | x86_64 Linux, one standard DayZ server install per map, an SSH server, `rsync`. |
 | Players | The `@DZBridgeSystem` client mod (Steam Workshop or your own distribution). |
 
-### 1. Build
+### 1. Binaries
 
-```sh
-git clone https://github.com/EliteScripts/DZBridgeSystem.git && cd DZBridgeSystem
-cargo test --workspace                                   # everything must be green
-cargo build --release -p dzbs-node                       # → target/release/dzbs-node (game machine)
-cross build --release --target aarch64-unknown-linux-musl -p dzbs-relay
-                                                         # → target/aarch64-unknown-linux-musl/release/dzbs-relay (Pi, static)
-```
+| File | Runs on | Role |
+|---|---|---|
+| `bin/dzbs-relay-aarch64` | Raspberry Pi (aarch64) | The coordinator |
+| `bin/dzbs-node-x86_64` | Game machine (x86_64) | The executor |
+
+Both are static: nothing else to install. Verify them with `sha256sum -c bin/SHA256SUMS`.
 
 ### 2. Write the configuration
 
@@ -118,7 +116,7 @@ Only `profiles/` is added to the install (DayZ requires it). The **same file** i
 
 ```sh
 sudo useradd -m -s /bin/sh dzbs                          # owns the DayZ instances (or use their current owner)
-sudo install -m 755 target/release/dzbs-node /usr/local/bin/
+sudo install -m 755 bin/dzbs-node-x86_64 /usr/local/bin/dzbs-node
 sudo install -D -m 640 -g dzbs config.local.toml /etc/dzbs/config.toml
 ```
 
@@ -134,7 +132,7 @@ On the Pi, point `node_command` at that key: `["ssh", "-T", "-i", "/etc/dzbs/nod
 
 ```sh
 sudo useradd -r -m -d /var/lib/dzbs dzbs
-sudo install -m 755 dzbs-relay /usr/local/bin/
+sudo install -m 755 bin/dzbs-relay-aarch64 /usr/local/bin/dzbs-relay
 sudo install -D -m 640 -g dzbs config.local.toml /etc/dzbs/config.toml
 sudo ssh-keygen -t ed25519 -N '' -C dzbs-node -f /etc/dzbs/node_key # public part → step 3
 sudo chown dzbs:dzbs /etc/dzbs/node_key /etc/dzbs/node_key.pub
@@ -165,8 +163,7 @@ sudo systemctl enable --now dzbs-relay
 
 ### 5. The mod
 
-1. Pack it with your clusters' addresses:
-   `python3 -I mod/pack_mod.py config.local.toml mod/@DZBridgeSystem/DZBridgeSystem DZBridgeSystem.pbo`
+1. Pack `mod/@DZBridgeSystem/DZBridgeSystem` into `DZBridgeSystem.pbo` with DayZ Tools (Addon Builder).
 2. Sign it with your own key (DayZ Tools, *DS Utils*) if your servers check signatures (`verifySignatures = 2`).
 3. On the Pi, put it in `Mods/@DZBridgeSystem/addons/`, its `.bikey` in `Keys/`, and list `@DZBridgeSystem` in `Mods.list` (folder `[mods] pi_dir`).
 4. Publish the same signed mod for players (e.g. Steam Workshop): it carries your cluster's addresses for the WORLDS tab.
@@ -202,7 +199,7 @@ A rerun after an interruption is safe: each command recognises work already done
 
 ### Updating
 
-With the Pi image: `dzbs update` (relay and system scripts; packages and kernel by reflashing). Manual installation: rebuild, run the tests, then replace the node binary(ies), the relay binary and the configuration **together**: an old node rejects a newer configuration. After a mod change: pack, sign, copy to the Pi's `Mods/`, then `cluster update --write` (mods sync, game sync and restart; refused while a trip is in progress).
+With the Pi image: `dzbs update` (relay and system scripts; packages and kernel by reflashing). Manual installation: download the new release (`bin/`), then replace the node binary, the relay binary and the configuration **together**: an old node rejects a newer configuration. After a mod change: pack, sign, copy to the Pi's `Mods/`, then `cluster update --write` (mods sync, game sync and restart; refused while a trip is in progress).
 
 ### Administration dashboard (optional)
 
