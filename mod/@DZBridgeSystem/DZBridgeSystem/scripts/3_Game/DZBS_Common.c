@@ -277,13 +277,17 @@ class DZBS_ClientGates
 		s_Text.Clear();
 	}
 
-	// Action text if a gate is within reach (ground distance, 2D), otherwise "".
-	static string Near(vector p)
+	// Half a camp bed's length: the point looked at must be on the bed.
+	static const float AIM_RADIUS = 1.0;
+
+	// Action text if a bed is within reach and looked at (ground distances, 2D), otherwise "".
+	static string Aimed(vector p, vector look)
 	{
 		p[1] = 0;
+		look[1] = 0;
 		for (int i = 0; i < s_Pos.Count(); i++)
 		{
-			if (vector.DistanceSq(p, s_Pos[i]) <= s_Radius * s_Radius)
+			if (vector.DistanceSq(p, s_Pos[i]) <= s_Radius * s_Radius && vector.DistanceSq(look, s_Pos[i]) <= AIM_RADIUS * AIM_RADIUS)
 				return DZBS_L.Msg(s_Text[i]);
 		}
 		return "";

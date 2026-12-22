@@ -15,6 +15,7 @@ class DZBS_Pending
 	int started;
 	vector startPos;
 	bool noticed;
+	bool lay; // seen lying down: getting up now cancels
 }
 
 // Immediate disconnect of a departing player: hooked by MissionServer (5_Mission).
@@ -767,6 +768,16 @@ class DZBS_Server
 				Cancel(uid, p, DZBS_Status.MOVED);
 				continue;
 			}
+			// Getting up on the spot cancels too: no departure while the character is rising,
+			// cancelled as soon as they are up.
+			int lying = LieState(p.player);
+			if (lying == LIE_DOWN)
+				p.lay = true;
+			else if (p.lay && lying == LIE_NONE)
+			{
+				Cancel(uid, p, DZBS_Status.MOVED);
+				continue;
+			}
 			int elapsed = GetGame().GetTime() - p.started;
 			DZBS_LockFile l = ReadLock(uid);
 			if (!l)
@@ -778,11 +789,34 @@ class DZBS_Server
 				}
 				continue;
 			}
-			if (elapsed < SleepMs(p.gate))
+			if (elapsed < SleepMs(p.gate) || (p.lay && lying == LIE_RISING))
 				continue;
 			s_Pending.Remove(uid);
 			Depart(uid, p, l);
 		}
+	}
+
+	protected static const int LIE_NONE = 0;
+	protected static const int LIE_DOWN = 1;
+	protected static const int LIE_RISING = 2;
+
+	// Seen by the server: sleeping emote, or prone when an item had to stay in hands (DZBS_LieDown).
+	protected static int LieState(PlayerBase player)
+	{
+		EmoteManager em = player.GetEmoteManager();
+		if (em && em.m_bEmoteIsPlaying)
+		{
+			if (em.m_Callback)
+			{
+				int state = em.m_Callback.GetState();
+				if (state == HumanCommandActionCallback.STATE_LOOP_END || state == HumanCommandActionCallback.STATE_LOOP_END2)
+					return LIE_RISING;
+			}
+			return LIE_DOWN;
+		}
+		if (player.IsPlayerInStance(DayZPlayerConstants.STANCEMASK_PRONE | DayZPlayerConstants.STANCEMASK_RAISEDPRONE))
+			return LIE_DOWN;
+		return LIE_NONE;
 	}
 
 	protected static void Depart(string uid, DZBS_Pending p, DZBS_LockFile l)

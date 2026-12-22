@@ -1,4 +1,5 @@
-// "Sleep" action: offered near a gate's bed (list sent by the server), without aiming at an object.
+// "Sleep" action: offered near a gate's bed (list sent by the server) while looking at that bed,
+// so that it never hides the other actions around (doors, items).
 // The whole decision is server-side (DZBS_Server).
 class DZBS_ActionTravel : ActionInteractBase
 {
@@ -27,7 +28,13 @@ class DZBS_ActionTravel : ActionInteractBase
 			return false;
 		if (GetGame().IsDedicatedServer())
 			return true; // the server rechecks everything at execution
-		string text = DZBS_ClientGates.Near(player.GetPosition());
+		if (!target)
+			return false;
+		// A door right next to a bed keeps its own action.
+		Building building = Building.Cast(target.GetObject());
+		if (building && building.GetDoorIndex(target.GetComponentIndex()) != -1)
+			return false;
+		string text = DZBS_ClientGates.Aimed(player.GetPosition(), target.GetCursorHitPos());
 		if (text == "")
 			return false;
 		m_DZBS_Text = text;
