@@ -849,8 +849,10 @@ modded class LoadingScreen
 			DZBS_Restore();
 			return;
 		}
-		if (!m_DZBS_Cover && m_WidgetRoot)
-			m_DZBS_Cover = DZBS_Cover.Create(GetGame().GetLoadingWorkspace(), m_WidgetRoot, d.world, d.title);
+		// At game start-up (loading screen shown from DayZGame's constructor) the loading workspace can
+		// still be null: CreateWidgets on it crashed the client. Use the screen's own game and check.
+		if (!m_DZBS_Cover && m_WidgetRoot && m_DayZGame && m_DayZGame.GetLoadingWorkspace())
+			m_DZBS_Cover = DZBS_Cover.Create(m_DayZGame.GetLoadingWorkspace(), m_WidgetRoot, d.world, d.title);
 		if (m_DZBS_Cover)
 			m_DZBS_Cover.Show(true);
 		DZBS_HideOthers();
