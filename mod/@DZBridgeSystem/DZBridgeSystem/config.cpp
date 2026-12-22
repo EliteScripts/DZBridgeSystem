@@ -19,7 +19,7 @@ class CfgMods
         dir = "DZBridgeSystem";
         name = "DZBridgeSystem";
         author = "EliteScripts";
-        version = "0.1";
+        version = "0.2.2";
         type = "mod";
         dependencies[] = {"Game", "World", "Mission"};
         class defs

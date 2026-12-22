@@ -8,6 +8,7 @@
 # Secrets and machine configuration
 .env
 *.key
+*.biprivatekey
 config.local.toml
 # Local infra (paths, IPs, SSH) — never published
 CLAUDE.local.md

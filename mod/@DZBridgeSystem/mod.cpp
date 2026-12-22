@@ -7,5 +7,5 @@ logoOver = "DZBridgeSystem/data/logo.edds";
 tooltip = "DZBridgeSystem";
 overview = "One character, several maps: travel between the servers of a cluster and keep your stats and gear.";
 author = "EliteScripts";
-version = "0.1";
+version = "0.2.2";
 action = "https://github.com/EliteScripts/DZBridgeSystem";
