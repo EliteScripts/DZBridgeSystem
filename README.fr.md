@@ -1,4 +1,4 @@
-<p align="center"><a href="README.md">English</a> · Français</p>
+<p align="center"><a href="README.md">English</a> · Français · <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3861214842">Steam Workshop</a></p>
 
 <p align="center"><img src=".github/logo.png" width="160" alt="Logo DZBridgeSystem"></p>
 
@@ -86,7 +86,7 @@ Les étapes ci-dessous décrivent une installation manuelle, avec les binaires d
 |---|---|
 | Raspberry Pi (relay) | Linux 64 bits (aarch64), clients `ssh` et `rsync` ; `curl` seulement pour un hébergement FTP loué. |
 | Machine(s) de jeu | Linux x86_64, une installation standard de serveur DayZ par map, un serveur SSH, `rsync`. |
-| Joueurs | Le mod client `@DZBridgeSystem` (Steam Workshop ou votre propre diffusion). |
+| Joueurs | Le mod client `@DZBridgeSystem` ([Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3861214842) ou votre propre diffusion). |
 
 ### 1. Binaires
 
@@ -162,6 +162,10 @@ sudo systemctl enable --now dzbs-relay
 ```
 
 ### 5. Le mod
+
+**Prêt à l'emploi :** le mod signé est sur le [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3861214842). Copiez son PBO et sa `.bisign` dans `Mods/@DZBridgeSystem/addons/` sur le Pi, `Mr.Charles.bikey` dans `Keys/`, et ajoutez `@DZBridgeSystem` à `Mods.list`. Il ne contient aucune adresse de cluster : les joueurs ajoutent la vôtre une fois dans l'onglet MONDES.
+
+**Votre propre version**, pour livrer les adresses de votre cluster avec le mod :
 
 1. Empaquetez `mod/@DZBridgeSystem/DZBridgeSystem` en `DZBridgeSystem.pbo` avec DayZ Tools (Addon Builder).
 2. Signez-le avec votre propre clé (DayZ Tools, *DS Utils*) si vos serveurs vérifient les signatures (`verifySignatures = 2`).

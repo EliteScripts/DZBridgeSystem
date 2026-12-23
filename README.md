@@ -4,7 +4,7 @@
 <p align="center"><b>One character, several maps.</b><br>
 Travel between the servers of a DayZ cluster and keep your stats and gear.</p>
 
-<p align="center">English · <a href="README.fr.md">Français</a></p>
+<p align="center">English · <a href="README.fr.md">Français</a> · <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3861214842">Steam Workshop</a></p>
 
 ---
 
@@ -86,7 +86,7 @@ The steps below are for a manual installation, using the binaries in `bin/`.
 |---|---|
 | Raspberry Pi (relay) | 64-bit Linux (aarch64), `ssh` and `rsync` clients; `curl` only for rented FTP hosting. |
 | Game machine(s) | x86_64 Linux, one standard DayZ server install per map, an SSH server, `rsync`. |
-| Players | The `@DZBridgeSystem` client mod (Steam Workshop or your own distribution). |
+| Players | The `@DZBridgeSystem` client mod ([Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3861214842) or your own distribution). |
 
 ### 1. Binaries
 
@@ -162,6 +162,10 @@ sudo systemctl enable --now dzbs-relay
 ```
 
 ### 5. The mod
+
+**Ready-made:** the signed mod is on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3861214842). Copy its PBO and `.bisign` to `Mods/@DZBridgeSystem/addons/` on the Pi, `Mr.Charles.bikey` to `Keys/`, and list `@DZBridgeSystem` in `Mods.list`. It carries no cluster address: players add yours once in the WORLDS tab.
+
+**Your own build**, to ship your cluster's addresses with the mod:
 
 1. Pack `mod/@DZBridgeSystem/DZBridgeSystem` into `DZBridgeSystem.pbo` with DayZ Tools (Addon Builder).
 2. Sign it with your own key (DayZ Tools, *DS Utils*) if your servers check signatures (`verifySignatures = 2`).
