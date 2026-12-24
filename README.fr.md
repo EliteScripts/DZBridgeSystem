@@ -205,6 +205,8 @@ Relancer après une coupure est sans danger : chaque commande reconnaît le trav
 
 Avec l'image du Pi : `dzbs update` (relay et scripts système ; paquets et noyau en reflashant). Installation manuelle : récupérez la nouvelle version (`bin/`), puis remplacez **ensemble** le binaire du node, celui du relay et la configuration : un node ancien refuse une configuration plus récente. Après une modification du mod : empaqueter, signer, copier dans `Mods/` du Pi, puis `cluster update --write` (sync des mods, sync du jeu et redémarrage ; refusé pendant un voyage).
 
+`dzbs update` ne met **pas** à jour le node des machines de jeu : remplacez-y aussi `dzbs-node`. C'est important depuis la 0.2.3 : le node peut ajouter au `players.db` d'une map une ligne morte et vide nommée `DZBS_ID_KEEPER`. Laissez-la : elle empêche la sauvegarde tardive d'un joueur parti d'écraser un autre joueur.
+
 ### Dashboard d'administration (facultatif)
 
 `dzbs-relay … web` n'écoute que sur `127.0.0.1:8080` du Pi. Accès par tunnel SSH : `ssh -L 8080:127.0.0.1:8080 utilisateur@pi`, puis http://localhost:8080.

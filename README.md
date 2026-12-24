@@ -205,6 +205,8 @@ A rerun after an interruption is safe: each command recognises work already done
 
 With the Pi image: `dzbs update` (relay and system scripts; packages and kernel by reflashing). Manual installation: download the new release (`bin/`), then replace the node binary, the relay binary and the configuration **together**: an old node rejects a newer configuration. After a mod change: pack, sign, copy to the Pi's `Mods/`, then `cluster update --write` (mods sync, game sync and restart; refused while a trip is in progress).
 
+`dzbs update` does **not** update the node on the game machines: replace `dzbs-node` there too. Since 0.2.3 this matters: the node may add one dead, empty row named `DZBS_ID_KEEPER` to a map's `players.db`. Leave it in place: it prevents a late save of a departed player from overwriting another player.
+
 ### Administration dashboard (optional)
 
 `dzbs-relay … web` listens on `127.0.0.1:8080` of the Pi only. Reach it through an SSH tunnel: `ssh -L 8080:127.0.0.1:8080 user@pi`, then open http://localhost:8080.
