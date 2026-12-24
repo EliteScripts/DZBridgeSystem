@@ -1,4 +1,4 @@
-<p align="center"><a href="README.md">English</a> · Français · <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3861214842">Steam Workshop</a></p>
+<p align="center"><a href="README.md">English</a> · Français · <a href="https://elitescripts.github.io/DZBridgeSystem/fr.html">Guide pour les admins</a> · <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3861214842">Steam Workshop</a></p>
 
 <p align="center"><img src=".github/logo.png" width="160" alt="Logo DZBridgeSystem"></p>
 

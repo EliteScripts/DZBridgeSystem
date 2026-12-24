@@ -4,7 +4,7 @@
 <p align="center"><b>One character, several maps.</b><br>
 Travel between the servers of a DayZ cluster and keep your stats and gear.</p>
 
-<p align="center">English · <a href="README.fr.md">Français</a> · <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3861214842">Steam Workshop</a></p>
+<p align="center">English · <a href="README.fr.md">Français</a> · <a href="https://elitescripts.github.io/DZBridgeSystem/">Guide for admins</a> · <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3861214842">Steam Workshop</a></p>
 
 ---
 
