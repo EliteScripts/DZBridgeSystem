@@ -1,0 +1,105 @@
+/* Palette de carte topographique ; le rouge du logo est réservé au personnage et aux actions. */
+@font-face { font-family: Overpass; src: url(overpass.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+:root { --papier: #e3eae4; --relief: #cfdccf; --courbe: #9fb7a4; --encre: #1b2521; --foret: #2b5a4b; --rouge: #b93526; --clair: #f6f9f6; }
+*, ::before, ::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; }
+body { margin: 0; background: var(--papier); color: var(--encre); font: 400 1.125rem/1.6 Overpass, "Segoe UI", sans-serif; }
+a { color: var(--foret); text-underline-offset: .2em; }
+a:hover { color: var(--rouge); }
+:focus-visible { outline: 3px solid var(--rouge); outline-offset: 3px; }
+h1, h2, h3 { line-height: 1.12; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2.3rem, 5.6vw, 4.5rem); font-weight: 800; letter-spacing: -.025em; max-width: 17ch; }
+h2 { font-size: clamp(1.75rem, 3.2vw, 2.5rem); font-weight: 750; letter-spacing: -.015em; }
+h3 { font-size: 1.3rem; font-weight: 700; }
+p { margin: 0 0 1em; }
+code { hyphens: none; font-family: ui-monospace, "DejaVu Sans Mono", monospace; font-size: .88em; overflow-wrap: anywhere; }
+pre { background: var(--encre); color: var(--papier); padding: 1rem 1.2rem; border-radius: 4px; overflow-x: auto; line-height: 1.5; margin: 0 0 1em; }
+pre code { overflow-wrap: normal; }
+.saut { position: absolute; left: -999rem; }
+.saut:focus { left: 1rem; top: 1rem; background: var(--clair); padding: .5rem 1rem; z-index: 2; }
+.barre, main, footer { width: min(75rem, 100% - 2.5rem); margin-inline: auto; }
+.barre { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 2rem; padding: 1.25rem 0; }
+.marque { display: flex; align-items: center; gap: .7rem; font-weight: 750; color: var(--encre); text-decoration: none; }
+nav { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; font-size: 1rem; }
+nav a { color: var(--encre); padding: .3rem 0; }
+.intro { display: grid; grid-template-columns: 1.7fr 1fr; gap: 2rem 4rem; align-items: end; padding: clamp(2rem, 5vw, 4rem) 0 clamp(2rem, 4vw, 3rem); }
+.chapeau p { margin-bottom: 1.3rem; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.5rem; }
+.intro .actions { margin: 0; }
+.bouton { display: inline-block; background: var(--rouge); color: #fff; font-weight: 700; padding: .7rem 1.2rem .6rem; border-radius: 4px; text-decoration: none; }
+.bouton:hover { background: var(--encre); color: #fff; }
+.voyage { display: grid; grid-template-columns: 1.35fr 1fr; gap: 2rem 3.5rem; border-top: 2px solid var(--encre); padding-top: 2.25rem; }
+.carte { display: block; width: 100%; height: auto; }
+.terre path { fill: none; stroke: var(--courbe); stroke-width: 1.4; }
+.terre .n0 { fill: var(--relief); }
+.terre .n1 { fill: #fff; fill-opacity: .13; }
+.route { stroke: var(--encre); stroke-width: 5; fill: none; }
+.fil { stroke: var(--foret); stroke-width: 2.5; stroke-dasharray: 3 8; stroke-linecap: round; fill: none; }
+.relais rect { fill: var(--foret); }
+.carte text { font: 700 27px Overpass, sans-serif; text-anchor: middle; fill: var(--encre); }
+.relais text { fill: #fff; }
+.nom text { paint-order: stroke; stroke: var(--relief); stroke-width: 7px; stroke-linejoin: round; }
+.ville circle { fill: var(--clair); stroke: var(--encre); stroke-width: 5; }
+.pion circle { fill: var(--rouge); stroke: var(--clair); stroke-width: 5; }
+.pion { transition: opacity .3s; }
+.copie, .arrivee { opacity: 0; }
+.voyage:is([data-actif="2"], [data-actif="3"], [data-actif="4"], [data-actif="5"]) .copie { opacity: 1; }
+.copie circle, .voyage[data-actif="3"] .arrivee circle { fill: var(--clair); stroke: var(--rouge); stroke-dasharray: 9 6; }
+.voyage:is([data-actif="3"], [data-actif="4"], [data-actif="5"]) .arrivee { opacity: 1; }
+.voyage:is([data-actif="4"], [data-actif="5"]) .depart { opacity: 0; }
+.legende { display: flex; flex-wrap: wrap; gap: .3rem 2rem; font-size: 1rem; margin: .5rem 0 0; }
+.k::before { content: ""; display: inline-block; width: .9em; height: .9em; border-radius: 50%; margin-right: .5em; vertical-align: -.08em; border: 2px solid var(--rouge); }
+.jouable::before { background: var(--rouge); }
+.fermee::before { border-style: dashed; }
+.etapes { list-style: none; counter-reset: e; padding: 0; margin: 1.3rem 0 0; }
+.etapes li { counter-increment: e; border-top: 1px solid var(--courbe); }
+.etapes button { all: unset; box-sizing: border-box; display: flex; gap: .9rem; width: 100%; padding: .75rem 0 .65rem; font-weight: 700; font-size: 1.2rem; line-height: 1.3; cursor: pointer; }
+.etapes button::before { content: counter(e); color: var(--foret); min-width: 1ch; }
+.etapes button:hover, .actif button, .etapes .actif button::before { color: var(--rouge); }
+.etapes button:focus-visible { outline: 3px solid var(--rouge); }
+.detail { padding-left: 1.65rem; }
+.voyage[data-actif] li:not(.actif) .detail { display: none; }
+.coupure { border-left: 4px solid var(--foret); padding-left: 1rem; }
+.bloc { padding-top: clamp(4rem, 8vw, 6.5rem); }
+.bloc > h2 { margin-bottom: 1.6rem; }
+table { width: 100%; border-collapse: collapse; }
+thead { text-align: left; }
+thead th { font-weight: 600; font-size: 1rem; padding: 0 1.5rem .5rem 0; }
+tbody tr { border-top: 1px solid var(--courbe); }
+tbody th, td { text-align: left; vertical-align: top; padding: 1.1rem 1.5rem 1.1rem 0; }
+tbody th { width: 32%; font-weight: 700; line-height: 1.4; }
+.avis { font-weight: 750; white-space: nowrap; }
+.avis::before { display: inline-block; width: 1.4em; }
+.oui { color: var(--foret); } .oui::before { content: "✓"; }
+.part { color: #7a4b00; } .part::before { content: "~"; }
+.non { color: var(--rouge); } .non::before { content: "✕"; }
+.pieces { margin: 0; display: grid; gap: 1.2rem; max-width: 56rem; }
+.pieces div { display: grid; grid-template-columns: 9rem 1fr; gap: 1.5rem; }
+.pieces dt { font-weight: 750; font-size: 1.3rem; line-height: 1.35; }
+.pieces dd { margin: 0; }
+.pose { list-style: none; counter-reset: p; padding: 0; margin: 0; max-width: 56rem; }
+.pose li { counter-increment: p; position: relative; padding: 0 0 1.4rem 4rem; }
+.pose li::before { content: counter(p); position: absolute; left: 0; top: -.25rem; width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 3px solid var(--encre); background: var(--clair); display: grid; place-items: center; font-weight: 750; line-height: 1; padding-top: .15em; z-index: 1; }
+.pose li:not(:last-child)::after { content: ""; position: absolute; left: calc(1.2rem - 2px); top: 0; bottom: 0; width: 4px; background: var(--encre); }
+.pose h3 { margin-bottom: .5rem; }
+.suite { margin: .5rem 0 0 4rem; }
+.texte { max-width: 44rem; }
+.faq { max-width: 56rem; border-bottom: 1px solid var(--courbe); }
+.faq details { border-top: 1px solid var(--courbe); }
+.faq summary { font-weight: 700; padding: 1rem 0; cursor: pointer; }
+.faq p { max-width: 44rem; padding-left: 1.2rem; }
+footer { margin-top: 6rem; border-top: 2px solid var(--encre); padding: 1.8rem 0 2.5rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 3rem; font-size: 1rem; }
+@media (max-width: 56rem) {
+  .intro, .voyage { grid-template-columns: minmax(0, 1fr); }
+  .carte text { font-size: 36px; }
+}
+@media (max-width: 40rem) {
+  table, tbody, tr, tbody th, td { display: block; width: auto; }
+  thead { display: none; }
+  tbody th, td { padding: 0 0 .3rem; }
+  tbody tr { padding: 1.1rem 0; }
+  .pieces div { grid-template-columns: 1fr; gap: .2rem; }
+  .pose li { padding-left: 3.4rem; }
+  .suite { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .pion { transition: none; } }

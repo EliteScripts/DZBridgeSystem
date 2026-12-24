@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- DZBridgeSystem: central hub linked to the maps (star topology). -->
+  <circle cx="256" cy="256" r="240" fill="#1b211e" stroke="#e4dccb" stroke-width="10.8"/>
+  <ellipse cx="256" cy="256" rx="72.2" ry="206.4" fill="none" stroke="#3a4540" stroke-width="4.8"/>
+  <ellipse cx="256" cy="256" rx="144.5" ry="206.4" fill="none" stroke="#3a4540" stroke-width="4.8"/>
+  <line x1="71.7" y1="163.1" x2="440.3" y2="163.1" stroke="#3a4540" stroke-width="4.8"/>
+  <line x1="49.6" y1="256.0" x2="462.4" y2="256.0" stroke="#3a4540" stroke-width="4.8"/>
+  <line x1="71.7" y1="348.9" x2="440.3" y2="348.9" stroke="#3a4540" stroke-width="4.8"/>
+  <circle cx="256" cy="256" r="139.2" fill="none" stroke="#e4dccb" stroke-width="4.3" stroke-dasharray="12.0 9.6" opacity="0.6"/>
+  <line x1="256" y1="256" x2="354.4" y2="354.4" stroke="#e4dccb" stroke-width="12.0" stroke-linecap="round"/>
+  <line x1="256" y1="256" x2="157.6" y2="354.4" stroke="#e4dccb" stroke-width="12.0" stroke-linecap="round"/>
+  <line x1="256" y1="256" x2="157.6" y2="157.6" stroke="#e4dccb" stroke-width="12.0" stroke-linecap="round"/>
+  <line x1="256" y1="256" x2="354.4" y2="157.6" stroke="#e4dccb" stroke-width="12.0" stroke-linecap="round"/>
+  <circle cx="354.4" cy="354.4" r="26.4" fill="#1b211e" stroke="#e4dccb" stroke-width="10.8"/>
+  <circle cx="354.4" cy="354.4" r="10.8" fill="#e4dccb"/>
+  <circle cx="157.6" cy="354.4" r="26.4" fill="#1b211e" stroke="#e4dccb" stroke-width="10.8"/>
+  <circle cx="157.6" cy="354.4" r="10.8" fill="#e4dccb"/>
+  <circle cx="157.6" cy="157.6" r="26.4" fill="#1b211e" stroke="#e4dccb" stroke-width="10.8"/>
+  <circle cx="157.6" cy="157.6" r="10.8" fill="#e4dccb"/>
+  <circle cx="354.4" cy="157.6" r="26.4" fill="#1b211e" stroke="#e4dccb" stroke-width="10.8"/>
+  <circle cx="354.4" cy="157.6" r="10.8" fill="#e4dccb"/>
+  <circle cx="256" cy="256" r="45.6" fill="#c8402f" stroke="#e4dccb" stroke-width="12.0"/>
+  <circle cx="256" cy="256" r="16.8" fill="#e4dccb"/>
+</svg>
